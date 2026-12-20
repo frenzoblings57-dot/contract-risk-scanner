@@ -31,6 +31,9 @@ const SELECTORS = {
 const KNOWN = Object.fromEntries(Object.entries(SELECTORS).map(([k, v]) => [k, v]));
 const SUPPORTED_CHAINS = [...Object.keys(EVM_CHAINS), SOLANA.id];
 const EVM_SOURCE_PATH = (chainId, address) => `https://repo.sourcify.dev/contracts/full_match/${chainId}/${address}/metadata.json`;
+const EIP1967_IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+const EIP1967_BEACON_SLOT = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50';
+const BEACON_IMPLEMENTATION_SELECTOR = '0x5c60da1b';
 
 function finding(id, label, status, certainty, reason, evidence = {}) {
   return { id, label, status, certainty, reason, evidence };
@@ -39,6 +42,27 @@ function finding(id, label, status, certainty, reason, evidence = {}) {
 function hasSelector(bytecode, selectors) {
   const code = bytecode.toLowerCase().replace(/^0x/, '');
   return selectors.find((selector) => code.includes(selector));
+}
+
+function addressFromStorage(value) {
+  if (!value || /^0x0+$/.test(value)) return null;
+  try { return getAddress(`0x${value.slice(-40)}`); } catch { return null; }
+}
+
+async function resolveProxy(provider, address, depth = 0, seen = new Set()) {
+  const normalized = getAddress(address);
+  if (depth >= 3 || seen.has(normalized)) return { address: normalized, kind: 'max_depth_or_cycle', depth };
+  seen.add(normalized);
+  const implementation = addressFromStorage(await provider.getStorage(normalized, EIP1967_IMPLEMENTATION_SLOT).catch(() => '0x0'));
+  if (implementation && implementation !== normalized) { const next = await resolveProxy(provider, implementation, depth + 1, seen); return { proxy: normalized, implementation, address: next.address, kind: 'eip1967', depth, next }; }
+  const beacon = addressFromStorage(await provider.getStorage(normalized, EIP1967_BEACON_SLOT).catch(() => '0x0'));
+  if (beacon) {
+    const returned = await provider.call({ to: beacon, data: BEACON_IMPLEMENTATION_SELECTOR }).catch(() => '0x');
+    const beaconImplementation = addressFromStorage(returned);
+    if (beaconImplementation) { const next = await resolveProxy(provider, beaconImplementation, depth + 1, seen); return { proxy: normalized, beacon, implementation: beaconImplementation, address: next.address, kind: 'beacon', depth, next }; }
+    return { proxy: normalized, beacon, address: normalized, kind: 'unresolved_beacon', depth };
+  }
+  return { address: normalized, kind: 'direct', depth };
 }
 
 async function getJson(url, options = {}) {
@@ -109,11 +133,11 @@ async function getVerifiedSource(chainId, address, chain) {
   return { source: null, attempts };
 }
 
-function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourceResult }) {
+function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourceResult, proxy }) {
   const source = sourceResult?.source;
   if (!source) {
     return {
-      ok: true, chain: chain.name, chainId, address: checksummed, blockNumber,
+      ok: true, chain: chain.name, chainId, address: checksummed, blockNumber, proxy,
       verification: { verified: false, status: 'not_verified', message: 'No usable verified source was returned by the configured providers; this result is not a pass.', providerAttempts: sourceResult?.attempts || [] },
       findings: [finding('source-verification', 'Verified source', 'unknown', 'definitive', 'Source verification is unavailable, so source-level conclusions are withheld.')],
       securityStatus: 'unknown', isMalicious: false,
@@ -140,7 +164,7 @@ function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourc
   ];
   const flagged = findings.filter((item) => item.status === 'flagged').length;
   return {
-    ok: true, chain: chain.name, chainId, address: checksummed, blockNumber,
+    ok: true, chain: chain.name, chainId, address: checksummed, blockNumber, proxy,
     verification: { verified: true, status: 'verified', provider: source.provider, match: source.match },
     findings,
     securityStatus: flagged ? 'review_required' : 'no_known_flags', isMalicious: false,
@@ -201,11 +225,16 @@ export async function scanContract({ chainId, address }) {
   let checksummed;
   try { checksummed = getAddress(address); } catch { return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'contractAddress must be a valid EVM address.' } }; }
   const provider = new JsonRpcProvider(chain.rpc, Number(normalizedChain), { staticNetwork: true });
-  const [code, blockNumber, source] = await Promise.all([
-    provider.getCode(checksummed),
-    provider.getBlockNumber(),
-    getVerifiedSource(normalizedChain, checksummed, chain).catch((error) => ({ source: null, attempts: [{ provider: 'verification_pipeline', status: error.name || 'failed' }] }))
+  const proxy = await resolveProxy(provider, checksummed).catch(() => ({ address: checksummed, kind: 'resolution_failed' }));
+  const blockNumber = await provider.getBlockNumber();
+  if (proxy.kind === 'unresolved_beacon' || proxy.kind === 'max_depth_or_cycle' || proxy.kind === 'resolution_failed') {
+    return { ok: true, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber, proxy, securityStatus: 'unknown', isMalicious: false, verification: { verified: false, status: 'not_verified', providerAttempts: [], message: 'Proxy implementation could not be resolved safely; no approval is issued.' }, findings: [finding('proxy-resolution', 'Proxy implementation', 'unknown', 'definitive', 'The scanner could not resolve the implementation logic, so the result is invalid for approval.', { proxy })], summary: { riskLevel: 'unknown', pass: false, passReason: 'proxy_unresolved', reason: 'Proxy implementation resolution is required before analyzing an EVM contract.' } };
+  }
+  const analysisAddress = proxy.address;
+  const [code, source] = await Promise.all([
+    provider.getCode(analysisAddress),
+    getVerifiedSource(normalizedChain, analysisAddress, chain).catch((error) => ({ source: null, attempts: [{ provider: 'verification_pipeline', status: error.name || 'failed' }] }))
   ]);
   if (code === '0x') return { ok: false, error: { code: 'NO_CONTRACT', message: 'No deployed contract bytecode exists at this address.' }, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber };
-  return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code, blockNumber, sourceResult: { source: source.source || source, attempts: source.attempts || [] } });
+  return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code, blockNumber, proxy, sourceResult: { source: source.source || source, attempts: source.attempts || [] } });
 }

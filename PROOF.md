@@ -19,6 +19,7 @@ Service: `contract-risk-scanner`
 - Live Solana USDC mint request completed through Solana RPC, identified the SPL Token mint, supply and decimals, and flagged active mint and freeze authorities.
 - Release `1.2.0` adds provider diagnostics, Etherscan V2 and unified Blockscout API support, bounded retries/timeouts, and explicit `securityStatus`, `isMalicious`, and `summary.passReason` fields.
 - A live Ethereum WETH scan through the upgraded pipeline returned `securityStatus: no_known_flags`, `isMalicious: false`, and `pass: true`; this remains a heuristic result, not an audit.
+- Mandatory EIP-1967 implementation and beacon proxy resolution is now performed before EVM analysis, recursively bounded to three levels. An unresolved proxy is never approved.
 
 ## Not yet completed
 

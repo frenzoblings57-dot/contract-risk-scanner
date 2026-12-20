@@ -113,6 +113,8 @@ Example response for an unverified deployed contract:
 
 The current implementation uses deterministic bytecode selector heuristics and Sourcify verification state. It intentionally does not claim that selector presence proves authorization, exploitability, or malicious intent.
 
+Before EVM analysis, the scanner resolves EIP-1967 implementation slots and beacon proxies recursively up to three levels. If a beacon or proxy cannot be resolved safely, the response is `securityStatus: unknown` with `passReason: proxy_unresolved`; it does not analyze the proxy shell and issue a false approval. The response includes the `proxy` object so the operator can see whether the target was direct, an EIP-1967 proxy, a beacon, or unresolved.
+
 ## Verification providers
 
 For EVM targets, the service tries providers in this order: Etherscan API V2, the unified Blockscout API, the chain's Blockscout instance, and Sourcify. Set the provider keys at runtime; never commit them:
