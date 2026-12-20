@@ -1,18 +1,57 @@
 {
-  "service_id": "contract-risk-scanner",
-  "name": "Contract Risk Scanner",
-  "description": "Scans verified EVM contract source and runtime bytecode for common owner powers and control risks. Unverified contracts never pass.",
-  "version": "1.0.0",
-  "transport": "REST",
-  "endpoints": [
-    { "method": "POST", "path": "/v1/scan", "description": "Scan a contract by chainId and contractAddress" },
-    { "method": "GET", "path": "/v1/health", "description": "Backend health probe" }
+  "schema": "pocket-service-card/v1",
+  "description": "Contract Risk Scanner checks deployed EVM contracts for common owner powers and control risks. It reports owner minting, blacklist or blocklist selectors, pausing, upgradeability, fee setters, and ownership status. Verified-source state is explicit. Unverified contracts return not_verified and never pass. Bytecode selector findings are heuristic and are not an audit.",
+  "rpc_types": [
+    {
+      "type": "REST",
+      "intent": "expected",
+      "backend_hint": "Contract Risk Scanner HTTP server on :8080; mount at /",
+      "notes": "Only GET /health, GET /v1/health, GET /v1/version, GET /openapi.json, and POST /v1/scan are expected. Every response is JSON."
+    }
   ],
-  "supported_chains": ["1", "8453", "42161"],
-  "pricing_note": "Set compute units per relay at registration time; this card does not claim a price.",
-  "safety": [
-    "Unverified contracts return not_verified and pass=false.",
-    "Bytecode selector findings are heuristic, not an audit.",
-    "Every response, including errors, is JSON."
-  ]
+  "apis": ["contract-risk-scanner-api"],
+  "specs": [
+    {
+      "kind": "openapi",
+      "api": "contract-risk-scanner-api",
+      "url": "https://raw.githubusercontent.com/frenzoblings57-dot/contract-risk-scanner/main/openapi.json",
+      "notes": "OpenAPI contract for Contract Risk Scanner. Pin a release tag for production metadata."
+    }
+  ],
+  "access": "public",
+  "results": "variable",
+  "serving": {
+    "backend": "The supplier-hosted contract-risk-scanner container behind a Pocket HA RelayMiner, with the RelayMiner REST backend pointed at the supplier's reachable backend address and port 8080.",
+    "implementations": ["contract-risk-scanner >= 1.0.0"],
+    "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#readme",
+    "min_disk_gb": 1,
+    "min_ram_gb": 1,
+    "healthcheck": [
+      {
+        "rpc_type": "REST",
+        "request": { "path": "/v1/version", "method": "GET" },
+        "expect": { "json_path": "$.service", "matches": "^contract-risk-scanner$" },
+        "notes": "Identity probe prevents a supplier from accidentally exposing a different backend."
+      },
+      {
+        "rpc_type": "REST",
+        "request": { "path": "/health", "method": "GET" },
+        "expect": { "json_path": "$.ok", "matches": "^true$" },
+        "notes": "Readiness probe."
+      },
+      {
+        "rpc_type": "REST",
+        "request": {
+          "path": "/v1/scan",
+          "method": "POST",
+          "body": { "chainId": "1", "contractAddress": "0x0000000000000000000000000000000000000001" }
+        },
+        "expect": { "json_path": "$.error.code", "matches": "^NO_CONTRACT$" },
+        "notes": "Deterministic functional probe that verifies the backend identity and JSON contract without treating an empty address as safe."
+      }
+    ],
+    "notes": "Run the container as provided, keep RelayMiner health and metrics private, and use a persistent host with reliable EVM RPC connectivity."
+  },
+  "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#api",
+  "updated": "2026-12-20"
 }

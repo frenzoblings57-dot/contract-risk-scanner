@@ -1,8 +1,11 @@
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { scanContract } from './scanner.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const MAX_BODY = 32 * 1024;
+const VERSION = '1.0.0';
+const OPENAPI = readFileSync(new URL('../openapi.json', import.meta.url), 'utf8');
 
 function send(res, status, body) {
   const payload = JSON.stringify(body);
@@ -11,7 +14,12 @@ function send(res, status, body) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'GET' && (req.url === '/health' || req.url === '/v1/health')) return send(res, 200, { ok: true, service: 'contract-risk-scanner', version: '1.0.0' });
+  if (req.method === 'GET' && (req.url === '/health' || req.url === '/v1/health')) return send(res, 200, { ok: true, service: 'contract-risk-scanner', version: VERSION });
+  if (req.method === 'GET' && req.url === '/v1/version') return send(res, 200, { service: 'contract-risk-scanner', version: VERSION, supportedChains: ['1', '8453', '42161'] });
+  if (req.method === 'GET' && req.url === '/openapi.json') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' });
+    return res.end(OPENAPI);
+  }
   if (req.method !== 'POST' || req.url !== '/v1/scan') return send(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'Use POST /v1/scan.' } });
   try {
     let raw = '';
