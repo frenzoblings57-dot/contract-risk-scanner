@@ -2,35 +2,20 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Contract Risk Scanner API",
-    "version": "1.0.0",
-    "description": "Conservative EVM contract risk triage. Unverified contracts never pass; bytecode selector findings are heuristic, not an audit."
+    "version": "1.1.0",
+    "description": "Multi-chain contract and program risk triage. EVM verification uses Sourcify with Blockscout fallback; Solana accounts are inspected through RPC. Results are not audits."
   },
   "paths": {
-    "/health": {
-      "get": {
-        "operationId": "health",
-        "responses": { "200": { "description": "Service is ready", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } } } }
-      }
-    },
-    "/v1/health": {
-      "get": {
-        "operationId": "v1Health",
-        "responses": { "200": { "description": "Service is ready", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } } } }
-      }
-    },
-    "/v1/version": {
-      "get": {
-        "operationId": "version",
-        "responses": { "200": { "description": "Service identity", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Version" } } } } }
-      }
-    },
+    "/health": { "get": { "operationId": "health", "responses": { "200": { "description": "Service is ready" } } } },
+    "/v1/health": { "get": { "operationId": "v1Health", "responses": { "200": { "description": "Service is ready" } } } },
+    "/v1/version": { "get": { "operationId": "version", "responses": { "200": { "description": "Service identity and supported chains" } } } },
     "/v1/scan": {
       "post": {
-        "operationId": "scanContract",
+        "operationId": "scanContractOrProgram",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ScanRequest" } } } },
         "responses": {
-          "200": { "description": "Scan completed or a contract-level error was found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ScanResponse" } } } },
-          "400": { "description": "Unsupported chain", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "200": { "description": "Scan completed or an account-level result was found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ScanResponse" } } } },
+          "400": { "description": "Unsupported chain or malformed request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
           "413": { "description": "Request body too large" },
           "500": { "description": "Unexpected server error" }
         }
@@ -39,11 +24,19 @@
   },
   "components": {
     "schemas": {
-      "Health": { "type": "object", "required": ["ok", "service", "version"], "properties": { "ok": { "const": true }, "service": { "const": "contract-risk-scanner" }, "version": { "type": "string" } } },
-      "Version": { "type": "object", "required": ["service", "version"], "properties": { "service": { "const": "contract-risk-scanner" }, "version": { "type": "string" }, "supportedChains": { "type": "array", "items": { "type": "string" } } } },
-      "ScanRequest": { "type": "object", "required": ["chainId", "contractAddress"], "properties": { "chainId": { "type": "string", "enum": ["1", "8453", "42161"] }, "contractAddress": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" } }, "additionalProperties": false },
+      "ScanRequest": {
+        "type": "object",
+        "required": ["chainId", "contractAddress"],
+        "properties": {
+          "chainId": { "type": "string", "description": "EVM chain ID or solana-mainnet. Supported EVM IDs are 1, 10, 56, 137, 324, 42161, 43114, 4663, 534352, 59144, and 8453." },
+          "contractAddress": { "type": "string", "description": "EVM contract address or Solana program/account public key." },
+          "address": { "type": "string", "description": "Alias for contractAddress." },
+          "programAddress": { "type": "string", "description": "Solana alias for contractAddress." }
+        },
+        "additionalProperties": false
+      },
       "Finding": { "type": "object", "required": ["id", "label", "status", "certainty", "reason"], "properties": { "id": { "type": "string" }, "label": { "type": "string" }, "status": { "type": "string" }, "certainty": { "type": "string", "enum": ["definitive", "heuristic"] }, "reason": { "type": "string" }, "evidence": { "type": "object" } } },
-      "ScanResponse": { "type": "object", "required": ["ok"], "properties": { "ok": { "type": "boolean" }, "chain": { "type": "string" }, "chainId": { "type": "string" }, "address": { "type": "string" }, "blockNumber": { "type": "integer" }, "verification": { "type": "object" }, "findings": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } }, "summary": { "type": "object" }, "error": { "type": "object" } } },
+      "ScanResponse": { "type": "object", "required": ["ok"], "properties": { "ok": { "type": "boolean" }, "chain": { "type": "string" }, "chainId": { "type": "string" }, "address": { "type": "string" }, "blockNumber": { "type": "integer" }, "slot": { "type": "integer" }, "account": { "type": "object" }, "verification": { "type": "object" }, "findings": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } }, "summary": { "type": "object" }, "error": { "type": "object" } } },
       "ErrorResponse": { "type": "object", "required": ["ok", "error"], "properties": { "ok": { "const": false }, "error": { "type": "object", "required": ["code", "message"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } } } }
     }
   }

@@ -1,100 +1,164 @@
 import { JsonRpcProvider, getAddress } from 'ethers';
 
-const CHAINS = {
-  '1': { name: 'Ethereum', rpc: process.env.RPC_ETHEREUM || 'https://ethereum-rpc.publicnode.com' },
-  '8453': { name: 'Base', rpc: process.env.RPC_BASE || 'https://base-rpc.publicnode.com' },
-  '42161': { name: 'Arbitrum', rpc: process.env.RPC_ARBITRUM || 'https://arbitrum-one-rpc.publicnode.com' }
+const EVM_CHAINS = {
+  '1': { name: 'Ethereum', rpc: process.env.RPC_ETHEREUM || 'https://ethereum-rpc.publicnode.com', blockscout: 'https://eth.blockscout.com' },
+  '56': { name: 'BNB Smart Chain', rpc: process.env.RPC_BSC || 'https://bsc-rpc.publicnode.com', blockscout: 'https://bscscan.com' },
+  '8453': { name: 'Base', rpc: process.env.RPC_BASE || 'https://base-rpc.publicnode.com', blockscout: 'https://base.blockscout.com' },
+  '42161': { name: 'Arbitrum One', rpc: process.env.RPC_ARBITRUM || 'https://arbitrum-one-rpc.publicnode.com', blockscout: 'https://arbitrum.blockscout.com' },
+  '137': { name: 'Polygon', rpc: process.env.RPC_POLYGON || 'https://polygon-bor-rpc.publicnode.com', blockscout: 'https://polygon.blockscout.com' },
+  '10': { name: 'OP Mainnet', rpc: process.env.RPC_OPTIMISM || 'https://optimism-rpc.publicnode.com', blockscout: 'https://optimism.blockscout.com' },
+  '43114': { name: 'Avalanche C-Chain', rpc: process.env.RPC_AVALANCHE || 'https://avalanche-c-chain-rpc.publicnode.com', blockscout: 'https://subnets.avax.network/c-chain' },
+  '59144': { name: 'Linea', rpc: process.env.RPC_LINEA || 'https://linea-rpc.publicnode.com', blockscout: 'https://linea.blockscout.com' },
+  '534352': { name: 'Scroll', rpc: process.env.RPC_SCROLL || 'https://scroll-rpc.publicnode.com', blockscout: 'https://scroll.blockscout.com' },
+  '324': { name: 'zkSync Era', rpc: process.env.RPC_ZKSYNC || 'https://zksync-era-rpc.publicnode.com', blockscout: 'https://zksync.blockscout.com' },
+  '4663': { name: 'Robinhood Chain', rpc: process.env.RPC_ROBINHOOD || 'https://rpc.mainnet.chain.robinhood.com', blockscout: 'https://robinhoodchain.blockscout.com' }
+};
+
+const SOLANA = {
+  id: 'solana-mainnet',
+  name: 'Solana',
+  rpc: process.env.RPC_SOLANA || 'https://api.mainnet-beta.solana.com'
 };
 
 const SELECTORS = {
   owner: ['8da5cb5b', 'f2fde38b'],
-  mint: ['40c10f19', 'a0712d68', '449a52f8', 'mint(address,uint256)'],
-  blacklist: ['f9f92be4', '44337ea1', 'e47d6060', 'blocklist(address)', 'blacklist(address)'],
-  pause: ['8456cb59', '3f4ba83a', 'pause()', 'unpause()'],
-  upgrade: ['3659cfe6', '4f1ef286', '6f9dae70', 'upgradeTo(address)', 'upgradeToAndCall(address,bytes)'],
-  fee: ['ce7c8a1f', 'e9e05c42', 'setFee(uint256)', 'setFees(uint256)']
+  mint: ['40c10f19', 'a0712d68', '449a52f8'],
+  blacklist: ['f9f92be4', '44337ea1', 'e47d6060'],
+  pause: ['8456cb59', '3f4ba83a'],
+  upgrade: ['3659cfe6', '4f1ef286', '6f9dae70'],
+  fee: ['ce7c8a1f', 'e9e05c42']
 };
-
-function selectorHex(value) {
-  if (/^[0-9a-f]{8}$/i.test(value)) return value.toLowerCase();
-  return null;
-}
-
-function normaliseSignatureList(values) {
-  return values.map(selectorHex).filter(Boolean);
-}
-
-const KNOWN = Object.fromEntries(Object.entries(SELECTORS).map(([k, v]) => [k, normaliseSignatureList(v)]));
-
-function hasSelector(bytecode, selectors) {
-  const code = bytecode.toLowerCase().replace(/^0x/, '');
-  return selectors.find((s) => code.includes(s));
-}
+const KNOWN = Object.fromEntries(Object.entries(SELECTORS).map(([k, v]) => [k, v]));
+const SUPPORTED_CHAINS = [...Object.keys(EVM_CHAINS), SOLANA.id];
+const EVM_SOURCE_PATH = (chainId, address) => `https://repo.sourcify.dev/contracts/full_match/${chainId}/${address}/metadata.json`;
 
 function finding(id, label, status, certainty, reason, evidence = {}) {
   return { id, label, status, certainty, reason, evidence };
 }
 
-async function getVerifiedSource(chainId, address) {
-  const url = `https://repo.sourcify.dev/contracts/full_match/${chainId}/${address}/metadata.json`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!response.ok) return null;
-  const metadata = await response.json();
-  return { provider: 'Sourcify', match: 'full', metadata };
+function hasSelector(bytecode, selectors) {
+  const code = bytecode.toLowerCase().replace(/^0x/, '');
+  return selectors.find((selector) => code.includes(selector));
 }
 
-export async function scanContract({ chainId, address }) {
-  if (!CHAINS[chainId]) {
-    return { ok: false, error: { code: 'UNSUPPORTED_CHAIN', message: 'Supported chain IDs are 1 (Ethereum), 8453 (Base), and 42161 (Arbitrum).' } };
-  }
-  let checksummed;
-  try { checksummed = getAddress(address); } catch {
-    return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'contractAddress must be a valid EVM address.' } };
-  }
+async function getJson(url, options = {}) {
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return null;
+  return response.json();
+}
 
-  const chain = CHAINS[chainId];
-  const provider = new JsonRpcProvider(chain.rpc, Number(chainId), { staticNetwork: true });
-  const [code, blockNumber, source] = await Promise.all([
-    provider.getCode(checksummed),
-    provider.getBlockNumber(),
-    getVerifiedSource(chainId, checksummed).catch(() => null)
-  ]);
+async function getVerifiedSource(chainId, address, chain) {
+  const sourcify = await getJson(EVM_SOURCE_PATH(chainId, address)).catch(() => null);
+  if (sourcify) return { provider: 'Sourcify', match: 'full', metadata: sourcify };
 
-  if (code === '0x') {
-    return { ok: false, error: { code: 'NO_CONTRACT', message: 'No deployed contract bytecode exists at this address.' }, chain: chain.name, chainId, address: checksummed, blockNumber };
+  if (!chain.blockscout) return null;
+  const blockscout = await getJson(`${chain.blockscout}/api/v2/smart-contracts/${address}`).catch(() => null);
+  if (blockscout && (blockscout.is_verified === true || blockscout.source_code || blockscout.abi)) {
+    return { provider: 'Blockscout', match: blockscout.is_verified === false ? 'partial' : 'verified', metadata: blockscout };
   }
 
+  if (process.env.ETHERSCAN_API_KEY) {
+    const query = new URLSearchParams({ chainid: chainId, module: 'contract', action: 'getsourcecode', address, apikey: process.env.ETHERSCAN_API_KEY });
+    const etherscan = await getJson(`https://api.etherscan.io/v2/api?${query}`).catch(() => null);
+    const sourceCode = etherscan?.result?.[0]?.SourceCode;
+    if (etherscan?.status === '1' && sourceCode) return { provider: 'Etherscan V2', match: 'verified', metadata: etherscan.result[0] };
+  }
+  return null;
+}
+
+function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, source }) {
   if (!source) {
     return {
       ok: true, chain: chain.name, chainId, address: checksummed, blockNumber,
-      verification: { verified: false, status: 'not_verified', message: 'Verified source was not found in Sourcify full-match records; this result is not a pass.' },
+      verification: { verified: false, status: 'not_verified', message: 'Verified source was not found in Sourcify or the configured Blockscout verifier; this result is not a pass.' },
       findings: [finding('source-verification', 'Verified source', 'unknown', 'definitive', 'Source verification is unavailable, so source-level conclusions are withheld.')],
       summary: { riskLevel: 'unknown', pass: false, reason: 'Unverified contracts never receive a pass.' }
     };
   }
 
-  const ownerSelector = hasSelector(code, KNOWN.owner);
-  const mintSelector = hasSelector(code, KNOWN.mint);
-  const blacklistSelector = hasSelector(code, KNOWN.blacklist);
-  const pauseSelector = hasSelector(code, KNOWN.pause);
-  const upgradeSelector = hasSelector(code, KNOWN.upgrade);
-  const feeSelector = hasSelector(code, KNOWN.fee);
-
+  const matches = {
+    owner: hasSelector(code, KNOWN.owner),
+    mint: hasSelector(code, KNOWN.mint),
+    blacklist: hasSelector(code, KNOWN.blacklist),
+    pause: hasSelector(code, KNOWN.pause),
+    upgrade: hasSelector(code, KNOWN.upgrade),
+    fee: hasSelector(code, KNOWN.fee)
+  };
   const findings = [
-    finding('owner-power', 'Owner powers', ownerSelector ? 'flagged' : 'not_detected', ownerSelector ? 'heuristic' : 'heuristic', ownerSelector ? 'Bytecode contains a known owner/admin getter selector; inspect source and access control before approving.' : 'No common owner/admin getter selector was detected in runtime bytecode.', { selector: ownerSelector }),
-    finding('owner-mint', 'Owner mint', mintSelector ? 'flagged' : 'not_detected', 'heuristic', mintSelector ? 'Bytecode contains a known mint-related selector; confirm caller restrictions in verified source.' : 'No known mint selector was detected.', { selector: mintSelector }),
-    finding('blacklist', 'Blacklist/blocklist', blacklistSelector ? 'flagged' : 'not_detected', 'heuristic', blacklistSelector ? 'Bytecode contains a known blacklist/blocklist selector.' : 'No known blacklist/blocklist selector was detected.', { selector: blacklistSelector }),
-    finding('pausable', 'Pausable', pauseSelector ? 'flagged' : 'not_detected', 'heuristic', pauseSelector ? 'Bytecode contains pause/unpause selectors.' : 'No common pause/unpause selector was detected.', { selector: pauseSelector }),
-    finding('upgradeable', 'Upgradeable proxy', upgradeSelector ? 'flagged' : 'not_detected', 'heuristic', upgradeSelector ? 'Bytecode contains a known upgrade selector; proxy implementation and admin must be reviewed.' : 'No common upgrade selector was detected in runtime bytecode.', { selector: upgradeSelector }),
-    finding('owner-fee', 'Owner-changeable fees', feeSelector ? 'flagged' : 'not_detected', 'heuristic', feeSelector ? 'Bytecode contains a known fee setter selector; inspect bounds and authorization.' : 'No known fee setter selector was detected.', { selector: feeSelector }),
-    finding('ownership', 'Ownership renounced', ownerSelector ? 'unknown' : 'not_detected', 'heuristic', ownerSelector ? 'Ownership cannot be classified from selector presence alone; inspect the verified source and current owner.' : 'No owner getter was detected; renouncement cannot be proven.')
+    finding('owner-power', 'Owner powers', matches.owner ? 'flagged' : 'not_detected', 'heuristic', matches.owner ? 'Bytecode contains a known owner/admin getter selector; inspect access control before approving.' : 'No common owner/admin getter selector was detected.', { selector: matches.owner }),
+    finding('owner-mint', 'Owner mint', matches.mint ? 'flagged' : 'not_detected', 'heuristic', matches.mint ? 'Bytecode contains a known mint-related selector; confirm caller restrictions in verified source.' : 'No known mint selector was detected.', { selector: matches.mint }),
+    finding('blacklist', 'Blacklist/blocklist', matches.blacklist ? 'flagged' : 'not_detected', 'heuristic', matches.blacklist ? 'Bytecode contains a known blacklist/blocklist selector.' : 'No known blacklist/blocklist selector was detected.', { selector: matches.blacklist }),
+    finding('pausable', 'Pausable', matches.pause ? 'flagged' : 'not_detected', 'heuristic', matches.pause ? 'Bytecode contains pause/unpause selectors.' : 'No common pause/unpause selector was detected.', { selector: matches.pause }),
+    finding('upgradeable', 'Upgradeable proxy', matches.upgrade ? 'flagged' : 'not_detected', 'heuristic', matches.upgrade ? 'Bytecode contains a known upgrade selector; proxy implementation and admin must be reviewed.' : 'No common upgrade selector was detected.', { selector: matches.upgrade }),
+    finding('owner-fee', 'Owner-changeable fees', matches.fee ? 'flagged' : 'not_detected', 'heuristic', matches.fee ? 'Bytecode contains a known fee setter selector; inspect bounds and authorization.' : 'No known fee setter selector was detected.', { selector: matches.fee }),
+    finding('ownership', 'Ownership renounced', matches.owner ? 'unknown' : 'not_detected', 'heuristic', matches.owner ? 'Ownership cannot be classified from selector presence alone; inspect the verified source and current owner.' : 'No owner getter was detected; renouncement cannot be proven.')
   ];
-
-  const flagged = findings.filter((x) => x.status === 'flagged').length;
+  const flagged = findings.filter((item) => item.status === 'flagged').length;
   return {
     ok: true, chain: chain.name, chainId, address: checksummed, blockNumber,
     verification: { verified: true, status: 'verified', provider: source.provider, match: source.match },
     findings,
     summary: { riskLevel: flagged ? 'elevated' : 'no_known_flags', pass: !flagged, reason: flagged ? `${flagged} heuristic risk flag(s) require review.` : 'No known heuristic flags were detected; this is not a guarantee of safety.' }
   };
+}
+
+function validSolanaAddress(address) {
+  return typeof address === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address);
+}
+
+async function scanSolana(address) {
+  if (!validSolanaAddress(address)) return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'Solana address must be a valid base58 public key.' } };
+  const body = { jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding: 'base64', commitment: 'confirmed' }] };
+  const slotBody = { jsonrpc: '2.0', id: 2, method: 'getSlot', params: [{ commitment: 'confirmed' }] };
+  const [accountResponse, slotResponse] = await Promise.all([
+    fetch(SOLANA.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }).then((r) => r.json()),
+    fetch(SOLANA.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(slotBody), signal: AbortSignal.timeout(8000) }).then((r) => r.json())
+  ]);
+  if (accountResponse.error) return { ok: false, error: { code: 'RPC_ERROR', message: accountResponse.error.message || 'Solana RPC returned an error.' } };
+  const account = accountResponse.result?.value;
+  if (!account) return { ok: false, error: { code: 'ACCOUNT_NOT_FOUND', message: 'No Solana account exists at this address.' }, chain: SOLANA.name, chainId: SOLANA.id, address, slot: slotResponse.result };
+  const executable = Boolean(account.executable);
+  const rawData = account.data?.[0] ? Buffer.from(account.data[0], 'base64') : Buffer.alloc(0);
+  const isSplMint = (account.owner === 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' || account.owner === 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb') && rawData.length >= 82;
+  const mintAuthorityPresent = isSplMint && rawData.readUInt32LE(0) !== 0;
+  const freezeAuthorityPresent = isSplMint && rawData.readUInt32LE(46) !== 0;
+  const mintSupply = isSplMint ? rawData.readBigUInt64LE(36).toString() : undefined;
+  const decimals = isSplMint ? rawData[44] : undefined;
+  const solanaFindings = [
+    finding('solana-executable', 'Executable program', executable ? 'program_account' : 'data_account', 'definitive', executable ? 'The account is marked executable by Solana.' : 'The account is not marked executable; it may be a token mint, data account, or wallet.', { executable }),
+    ...(isSplMint ? [
+      finding('solana-mint-authority', 'Mint authority', mintAuthorityPresent ? 'present' : 'renounced_or_absent', 'definitive', mintAuthorityPresent ? 'The SPL mint retains a mint authority and may be able to create more tokens.' : 'The SPL mint does not report an active mint authority.', { present: mintAuthorityPresent }),
+      finding('solana-freeze-authority', 'Freeze authority', freezeAuthorityPresent ? 'present' : 'renounced_or_absent', 'definitive', freezeAuthorityPresent ? 'The SPL mint retains a freeze authority that may freeze token accounts.' : 'The SPL mint does not report an active freeze authority.', { present: freezeAuthorityPresent })
+    ] : []),
+    finding('solana-verification', 'Verified build', 'unknown', 'definitive', 'Program verification requires a verified-build/source provider and is not inferred from executable status.')
+  ];
+  return {
+    ok: true, chain: SOLANA.name, chainId: SOLANA.id, address, slot: slotResponse.result,
+    account: { owner: account.owner, executable, lamports: account.lamports, dataEncoding: 'base64' },
+    verification: { verified: false, status: 'not_verified', message: 'Solana verified-build status is not inferred from account data; this result is not a pass.' },
+    findings: solanaFindings,
+    token: isSplMint ? { standard: account.owner.startsWith('Tokenz') ? 'Token-2022' : 'SPL Token', supply: mintSupply, decimals } : undefined,
+    summary: { riskLevel: mintAuthorityPresent || freezeAuthorityPresent ? 'elevated' : 'unknown', pass: false, reason: 'Solana accounts are not treated as safe without verified program/source evidence.' }
+  };
+}
+
+export function supportedChains() {
+  return SUPPORTED_CHAINS.map((id) => id === SOLANA.id ? { chainId: id, name: SOLANA.name, family: 'solana' } : { chainId: id, name: EVM_CHAINS[id].name, family: 'evm' });
+}
+
+export async function scanContract({ chainId, address }) {
+  const normalizedChain = String(chainId ?? '');
+  if (normalizedChain === SOLANA.id || normalizedChain === 'solana') return scanSolana(address);
+  const chain = EVM_CHAINS[normalizedChain];
+  if (!chain) return { ok: false, error: { code: 'UNSUPPORTED_CHAIN', message: `Supported chains: ${SUPPORTED_CHAINS.join(', ')}.` } };
+  let checksummed;
+  try { checksummed = getAddress(address); } catch { return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'contractAddress must be a valid EVM address.' } }; }
+  const provider = new JsonRpcProvider(chain.rpc, Number(normalizedChain), { staticNetwork: true });
+  const [code, blockNumber, source] = await Promise.all([
+    provider.getCode(checksummed),
+    provider.getBlockNumber(),
+    getVerifiedSource(normalizedChain, checksummed, chain).catch(() => null)
+  ]);
+  if (code === '0x') return { ok: false, error: { code: 'NO_CONTRACT', message: 'No deployed contract bytecode exists at this address.' }, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber };
+  return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code, blockNumber, source });
 }

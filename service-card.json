@@ -1,6 +1,6 @@
 {
   "schema": "pocket-service-card/v1",
-  "description": "Contract Risk Scanner checks deployed EVM contracts for common owner powers and control risks. It reports owner minting, blacklist or blocklist selectors, pausing, upgradeability, fee setters, and ownership status. Verified-source state is explicit. Unverified contracts return not_verified and never pass. Bytecode selector findings are heuristic and are not an audit.",
+  "description": "Contract Risk Scanner checks deployed EVM contracts and Solana accounts or programs for common control risks. EVM checks cover owner minting, blacklist or blocklist selectors, pausing, upgradeability, fee setters, and ownership status, with Sourcify and Blockscout verification fallbacks. Solana checks account existence, owner, executable status, and verified-build availability. Unverified targets return not_verified and never pass. Findings are triage heuristics, not an audit.",
   "rpc_types": [
     {
       "type": "REST",
@@ -22,7 +22,7 @@
   "results": "variable",
   "serving": {
     "backend": "The supplier-hosted contract-risk-scanner container behind a Pocket HA RelayMiner, with the RelayMiner REST backend pointed at the supplier's reachable backend address and port 8080.",
-    "implementations": ["contract-risk-scanner >= 1.0.0"],
+    "implementations": ["contract-risk-scanner >= 1.1.0"],
     "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#readme",
     "min_disk_gb": 1,
     "min_ram_gb": 1,
@@ -50,7 +50,7 @@
         "notes": "Deterministic functional probe that verifies the backend identity and JSON contract without treating an empty address as safe."
       }
     ],
-    "notes": "Run the container as provided, keep RelayMiner health and metrics private, and use a persistent host with reliable EVM RPC connectivity."
+    "notes": "Run the container as provided, keep RelayMiner health and metrics private, and use a persistent host with reliable EVM and Solana RPC connectivity."
   },
   "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#api",
   "updated": "2026-12-20"

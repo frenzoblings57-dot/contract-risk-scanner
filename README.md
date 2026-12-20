@@ -1,22 +1,23 @@
 # Contract Risk Scanner
 
-Contract Risk Scanner is a REST service for AI agents and developers who need a fast pre-action check before buying, approving, or integrating with an EVM token contract.
+Contract Risk Scanner is a REST service for AI agents and developers who need a fast pre-action check before buying, approving, or integrating with a token contract or on-chain program.
 
-It examines deployed bytecode and available verified-source metadata for common control powers: owner minting, blacklist or blocklist functions, pausing, upgradeability, owner-changeable fees, and ownership status. The service is deliberately conservative: an unverified contract is never presented as safe, and bytecode matches are marked as **heuristic** rather than treated as an audit.
+For EVM chains it examines deployed bytecode and available verified-source metadata for common control powers: owner minting, blacklist or blocklist functions, pausing, upgradeability, owner-changeable fees, and ownership status. Verification uses Sourcify first, a Blockscout-compatible explorer fallback, and optional Etherscan API V2 support. For Solana it inspects account existence, owner, executable status, SPL mint authority, freeze authority, slot, and account metadata. The service is deliberately conservative: an unverified contract or program is never presented as safe, and bytecode matches are marked as **heuristic** rather than treated as an audit.
 
 **Pocket service ID:** `contract-risk-scanner`  
-**Supported networks:** Ethereum (`1`), Base (`8453`), and Arbitrum One (`42161`)  
+**Supported EVM networks:** Ethereum (`1`), BNB Smart Chain (`56`), Base (`8453`), Arbitrum One (`42161`), Polygon (`137`), OP Mainnet (`10`), Avalanche C-Chain (`43114`), Linea (`59144`), Scroll (`534352`), zkSync Era (`324`), and Robinhood Chain (`4663`)  
+**Supported non-EVM network:** Solana mainnet (`solana-mainnet`)  
 **Transport:** REST / JSON  
 **Backend port:** `8080`
 
 ## What the service returns
 
-A successful scan identifies the chain, normalized contract address, verification state, block number, individual findings, and a summary risk level. Each finding contains a status, certainty, plain-language reason, and any selector evidence used.
+A successful scan identifies the chain, normalized address, verification state, block number or Solana slot, individual findings, and a summary risk level. Each finding contains a status, certainty, plain-language reason, and any selector or account evidence used.
 
 The most important rule is the verification result:
 
-- `verified`: the address has a Sourcify full-match record and source-aware analysis may proceed.
-- `not_verified`: source verification was not found. The response is still useful for triage, but `summary.pass` is always `false`.
+- `verified`: verified source metadata was found through Sourcify or a supported Blockscout explorer.
+- `not_verified`: source or verified-build evidence was not found. The response is still useful for triage, but `summary.pass` is always `false`.
 - `unknown`: the service cannot make a source-level conclusion.
 
 A `pass` result means only that no known heuristic flag was detected. It is not a security audit, a guarantee of safety, or a recommendation to transact without further review.
@@ -29,7 +30,7 @@ A `pass` result means only that no known heuristic flag was detected. It is not 
 | `GET` | `/v1/health` | Pocket/RelayMiner readiness check |
 | `GET` | `/v1/version` | Service identity and version |
 | `GET` | `/openapi.json` | Machine-readable API contract |
-| `POST` | `/v1/scan` | Scan one deployed contract |
+| `POST` | `/v1/scan` | Scan one EVM contract or Solana account/program |
 
 Every response, including errors, is JSON.
 
@@ -44,7 +45,15 @@ curl -s http://127.0.0.1:8080/v1/scan \
   }' | jq
 ```
 
-The request requires `chainId` and `contractAddress`. The address must be a valid EVM address. Supported chain IDs are `1`, `8453`, and `42161`.
+The request requires `chainId` and `contractAddress`. EVM addresses must be valid checksummed-compatible addresses. Solana addresses must be valid base58 public keys. See `GET /v1/version` for the authoritative runtime chain list.
+
+Solana example:
+
+```bash
+curl -s http://127.0.0.1:8080/v1/scan \
+  -H 'content-type: application/json' \
+  -d '{"chainId":"solana-mainnet","contractAddress":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"}' | jq
+```
 
 Example response for a contract without deployed bytecode:
 
@@ -121,7 +130,7 @@ Then check readiness:
 curl http://127.0.0.1:8080/health
 ```
 
-The default RPC endpoints are public endpoints for Ethereum, Base, and Arbitrum. Production operators should set reliable provider URLs with `RPC_ETHEREUM`, `RPC_BASE`, and `RPC_ARBITRUM`.
+The default RPC endpoints are public endpoints for the supported networks. Production operators should set reliable provider URLs with `RPC_ETHEREUM`, `RPC_BSC`, `RPC_BASE`, `RPC_ARBITRUM`, `RPC_POLYGON`, `RPC_OPTIMISM`, `RPC_AVALANCHE`, `RPC_LINEA`, `RPC_SCROLL`, `RPC_ZKSYNC`, `RPC_ROBINHOOD`, and `RPC_SOLANA` as appropriate. Set `ETHERSCAN_API_KEY` to enable Etherscan API V2 source verification across supported EVM chains; the key is never returned in responses. Robinhood Chain is treated as an EVM network; its public RPC may be rate-limited, so an operator-supplied endpoint is recommended.
 
 ## Docker
 

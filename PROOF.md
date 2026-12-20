@@ -14,6 +14,9 @@ Service: `contract-risk-scanner`
 - `npm test`: 3 passed, 0 failed.
 - Live HTTP health request: passed.
 - Live scan request against Base address `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`: service returned JSON and correctly refused to pass because Sourcify full-match verification was unavailable.
+- Multi-chain release `1.1.0` adds Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, OP Mainnet, Avalanche C-Chain, Linea, Scroll, zkSync Era, Robinhood Chain, and Solana mainnet.
+- Live BSC WBNB request completed through BSC RPC and returned the conservative unverified result.
+- Live Solana USDC mint request completed through Solana RPC, identified the SPL Token mint, supply and decimals, and flagged active mint and freeze authorities.
 
 ## Not yet completed
 
