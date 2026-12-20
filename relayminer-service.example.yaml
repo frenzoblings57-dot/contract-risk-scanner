@@ -1,0 +1,17 @@
+# Merge this service entry into the RelayMiner relayer config.
+# Replace the backend URL with the HTTPS reverse-proxy origin or private backend URL.
+services:
+  contract-risk-scanner:
+    validation_mode: eager
+    timeout_profile: fast
+    default_backend: rest
+    backends:
+      rest:
+        url: "http://contract-risk-scanner:8080"
+        health_check:
+          enabled: true
+          endpoint: "/v1/health"
+          expected_body: '"ok"'
+    health_check:
+      enabled: true
+      addr: "127.0.0.1:8081"

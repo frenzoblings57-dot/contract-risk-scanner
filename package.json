@@ -1,0 +1,16 @@
+{
+  "name": "contract-risk-scanner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pocket Network REST backend for verified smart-contract risk scanning",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "check": "node --check src/server.js && node --check src/scanner.js"
+  },
+  "dependencies": {
+    "ethers": "^6.13.5"
+  }
+}
