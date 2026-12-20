@@ -1,6 +1,6 @@
 {
   "name": "contract-risk-scanner",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "description": "Pocket Network REST backend for verified smart-contract risk scanning",
   "type": "module",

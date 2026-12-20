@@ -4,7 +4,7 @@ import { scanContract, supportedChains } from './scanner.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const MAX_BODY = 32 * 1024;
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const OPENAPI = readFileSync(new URL('../openapi.json', import.meta.url), 'utf8');
 
 function send(res, status, body) {

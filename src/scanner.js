@@ -10,7 +10,7 @@ const EVM_CHAINS = {
   '43114': { name: 'Avalanche C-Chain', rpc: process.env.RPC_AVALANCHE || 'https://avalanche-c-chain-rpc.publicnode.com', blockscout: 'https://subnets.avax.network/c-chain' },
   '59144': { name: 'Linea', rpc: process.env.RPC_LINEA || 'https://linea-rpc.publicnode.com', blockscout: 'https://linea.blockscout.com' },
   '534352': { name: 'Scroll', rpc: process.env.RPC_SCROLL || 'https://scroll-rpc.publicnode.com', blockscout: 'https://scroll.blockscout.com' },
-  '324': { name: 'zkSync Era', rpc: process.env.RPC_ZKSYNC || 'https://zksync-era-rpc.publicnode.com', blockscout: 'https://zksync.blockscout.com' },
+  '324': { name: 'zkSync Era', rpc: process.env.RPC_ZKSYNC || 'https://mainnet.era.zksync.io', blockscout: 'https://zksync.blockscout.com' },
   '4663': { name: 'Robinhood Chain', rpc: process.env.RPC_ROBINHOOD || 'https://rpc.mainnet.chain.robinhood.com', blockscout: 'https://robinhoodchain.blockscout.com' }
 };
 
@@ -200,16 +200,27 @@ async function scanSolana(address) {
       finding('solana-mint-authority', 'Mint authority', mintAuthorityPresent ? 'present' : 'renounced_or_absent', 'definitive', mintAuthorityPresent ? 'The SPL mint retains a mint authority and may be able to create more tokens.' : 'The SPL mint does not report an active mint authority.', { present: mintAuthorityPresent }),
       finding('solana-freeze-authority', 'Freeze authority', freezeAuthorityPresent ? 'present' : 'renounced_or_absent', 'definitive', freezeAuthorityPresent ? 'The SPL mint retains a freeze authority that may freeze token accounts.' : 'The SPL mint does not report an active freeze authority.', { present: freezeAuthorityPresent })
     ] : []),
-    finding('solana-verification', 'Verified build', 'unknown', 'definitive', 'Program verification requires a verified-build/source provider and is not inferred from executable status.')
+    ...(executable ? [finding('solana-verification', 'Verified build', 'unknown', 'definitive', 'Program verification requires a verified-build/source provider and is not inferred from executable status.')] : [])
   ];
+  const authorityRisk = mintAuthorityPresent || freezeAuthorityPresent;
+  const isTokenMint = isSplMint;
   return {
     ok: true, chain: SOLANA.name, chainId: SOLANA.id, address, slot: slotResponse.result,
     account: { owner: account.owner, executable, lamports: account.lamports, dataEncoding: 'base64' },
-    verification: { verified: false, status: 'not_verified', message: 'Solana verified-build status is not inferred from account data; this result is not a pass.', providerAttempts: [{ provider: 'Solana RPC', status: 'account_inspection_only' }] },
+    verification: isTokenMint
+      ? { verified: null, status: 'not_applicable', message: 'Verified builds apply to executable Solana programs, not SPL or Token-2022 mint accounts.', providerAttempts: [{ provider: 'Solana RPC', status: 'mint_account_inspection' }] }
+      : { verified: false, status: 'not_verified', message: 'Solana verified-build status is not inferred from account data; this result is not a pass.', providerAttempts: [{ provider: 'Solana RPC', status: 'account_inspection_only' }] },
     findings: solanaFindings,
     token: isSplMint ? { standard: account.owner.startsWith('Tokenz') ? 'Token-2022' : 'SPL Token', supply: mintSupply, decimals } : undefined,
-    securityStatus: mintAuthorityPresent || freezeAuthorityPresent ? 'review_required' : 'unknown', isMalicious: false,
-    summary: { riskLevel: mintAuthorityPresent || freezeAuthorityPresent ? 'elevated' : 'unknown', pass: false, passReason: 'verification_unavailable', reason: 'Solana accounts are not treated as safe without verified program/source evidence.' }
+    securityStatus: isTokenMint ? (authorityRisk ? 'review_required' : 'no_known_authority_flags') : 'unknown', isMalicious: false,
+    summary: {
+      riskLevel: isTokenMint ? (authorityRisk ? 'elevated' : 'no_known_flags') : 'unknown',
+      pass: isTokenMint ? !authorityRisk : false,
+      passReason: isTokenMint ? (authorityRisk ? 'active_token_authority' : 'no_known_authority_flags') : 'verification_unavailable',
+      reason: isTokenMint
+        ? (authorityRisk ? 'The mint retains an authority that requires review.' : 'Source verification is not applicable to a token mint; no active mint or freeze authority was detected.')
+        : 'Executable Solana programs require verified-build/source evidence before receiving a pass.'
+    }
   };
 }
 
@@ -225,16 +236,28 @@ export async function scanContract({ chainId, address }) {
   let checksummed;
   try { checksummed = getAddress(address); } catch { return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'contractAddress must be a valid EVM address.' } }; }
   const provider = new JsonRpcProvider(chain.rpc, Number(normalizedChain), { staticNetwork: true });
-  const proxy = await resolveProxy(provider, checksummed).catch(() => ({ address: checksummed, kind: 'resolution_failed' }));
-  const blockNumber = await provider.getBlockNumber();
+  let proxy;
+  let blockNumber;
+  try {
+    proxy = await resolveProxy(provider, checksummed).catch(() => ({ address: checksummed, kind: 'resolution_failed' }));
+    blockNumber = await provider.getBlockNumber();
+  } catch (error) {
+    return { ok: false, chain: chain.name, chainId: normalizedChain, address: checksummed, error: { code: 'RPC_ERROR', message: `The ${chain.name} RPC endpoint could not be reached or returned an invalid response.`, detail: error?.shortMessage || error?.code || error?.message || 'rpc_request_failed' } };
+  }
   if (proxy.kind === 'unresolved_beacon' || proxy.kind === 'max_depth_or_cycle' || proxy.kind === 'resolution_failed') {
     return { ok: true, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber, proxy, securityStatus: 'unknown', isMalicious: false, verification: { verified: false, status: 'not_verified', providerAttempts: [], message: 'Proxy implementation could not be resolved safely; no approval is issued.' }, findings: [finding('proxy-resolution', 'Proxy implementation', 'unknown', 'definitive', 'The scanner could not resolve the implementation logic, so the result is invalid for approval.', { proxy })], summary: { riskLevel: 'unknown', pass: false, passReason: 'proxy_unresolved', reason: 'Proxy implementation resolution is required before analyzing an EVM contract.' } };
   }
   const analysisAddress = proxy.address;
-  const [code, source] = await Promise.all([
-    provider.getCode(analysisAddress),
-    getVerifiedSource(normalizedChain, analysisAddress, chain).catch((error) => ({ source: null, attempts: [{ provider: 'verification_pipeline', status: error.name || 'failed' }] }))
-  ]);
+  let code;
+  let source;
+  try {
+    [code, source] = await Promise.all([
+      provider.getCode(analysisAddress),
+      getVerifiedSource(normalizedChain, analysisAddress, chain).catch((error) => ({ source: null, attempts: [{ provider: 'verification_pipeline', status: error.name || 'failed' }] }))
+    ]);
+  } catch (error) {
+    return { ok: false, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber, proxy, error: { code: 'RPC_ERROR', message: `The ${chain.name} RPC endpoint failed while reading contract bytecode.`, detail: error?.shortMessage || error?.code || error?.message || 'rpc_request_failed' } };
+  }
   if (code === '0x') return { ok: false, error: { code: 'NO_CONTRACT', message: 'No deployed contract bytecode exists at this address.' }, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber };
   return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code, blockNumber, proxy, sourceResult: { source: source.source || source, attempts: source.attempts || [] } });
 }
