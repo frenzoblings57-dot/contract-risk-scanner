@@ -17,6 +17,8 @@ Service: `contract-risk-scanner`
 - Multi-chain release `1.1.0` adds Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, OP Mainnet, Avalanche C-Chain, Linea, Scroll, zkSync Era, Robinhood Chain, and Solana mainnet.
 - Live BSC WBNB request completed through BSC RPC and returned the conservative unverified result.
 - Live Solana USDC mint request completed through Solana RPC, identified the SPL Token mint, supply and decimals, and flagged active mint and freeze authorities.
+- Release `1.2.0` adds provider diagnostics, Etherscan V2 and unified Blockscout API support, bounded retries/timeouts, and explicit `securityStatus`, `isMalicious`, and `summary.passReason` fields.
+- A live Ethereum WETH scan through the upgraded pipeline returned `securityStatus: no_known_flags`, `isMalicious: false`, and `pass: true`; this remains a heuristic result, not an audit.
 
 ## Not yet completed
 

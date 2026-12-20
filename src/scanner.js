@@ -42,37 +42,82 @@ function hasSelector(bytecode, selectors) {
 }
 
 async function getJson(url, options = {}) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(8000) });
-  if (!response.ok) return null;
-  return response.json();
+  const attempts = options.retries ?? 1;
+  const { retries, ...fetchOptions } = options;
+  let last = null;
+  for (let attempt = 0; attempt <= attempts; attempt += 1) {
+    try {
+      const response = await fetch(url, { ...fetchOptions, signal: AbortSignal.timeout(5000) });
+      const text = await response.text();
+      let body = null;
+      try { body = text ? JSON.parse(text) : null; } catch { body = null; }
+      if (!response.ok) return { ok: false, status: response.status, body };
+      return { ok: true, status: response.status, body };
+    } catch (error) {
+      last = error;
+    }
+  }
+  return { ok: false, status: 0, error: last?.name || 'request_failed', body: null };
 }
 
 async function getVerifiedSource(chainId, address, chain) {
-  const sourcify = await getJson(EVM_SOURCE_PATH(chainId, address)).catch(() => null);
-  if (sourcify) return { provider: 'Sourcify', match: 'full', metadata: sourcify };
-
-  if (!chain.blockscout) return null;
-  const blockscout = await getJson(`${chain.blockscout}/api/v2/smart-contracts/${address}`).catch(() => null);
-  if (blockscout && (blockscout.is_verified === true || blockscout.source_code || blockscout.abi)) {
-    return { provider: 'Blockscout', match: blockscout.is_verified === false ? 'partial' : 'verified', metadata: blockscout };
-  }
+  const attempts = [];
+  const record = (provider, result, status) => attempts.push({ provider, status, httpStatus: result?.status || undefined });
 
   if (process.env.ETHERSCAN_API_KEY) {
     const query = new URLSearchParams({ chainid: chainId, module: 'contract', action: 'getsourcecode', address, apikey: process.env.ETHERSCAN_API_KEY });
-    const etherscan = await getJson(`https://api.etherscan.io/v2/api?${query}`).catch(() => null);
-    const sourceCode = etherscan?.result?.[0]?.SourceCode;
-    if (etherscan?.status === '1' && sourceCode) return { provider: 'Etherscan V2', match: 'verified', metadata: etherscan.result[0] };
+    const result = await getJson(`https://api.etherscan.io/v2/api?${query}`);
+    const item = result.body?.result?.[0];
+    if (result.ok && result.body?.status === '1' && item?.SourceCode) {
+      record('Etherscan V2', result, 'verified');
+      return { provider: 'Etherscan V2', match: 'verified', metadata: item, attempts };
+    }
+    record('Etherscan V2', result, result.status === 0 ? 'unreachable' : 'not_verified');
+  } else {
+    attempts.push({ provider: 'Etherscan V2', status: 'not_configured' });
   }
-  return null;
+
+  if (process.env.BLOCKSCOUT_API_KEY) {
+    const query = new URLSearchParams({ chain_id: chainId, module: 'contract', action: 'getsourcecode', address, apikey: process.env.BLOCKSCOUT_API_KEY });
+    const result = await getJson(`https://api.blockscout.com/v2/api?${query}`);
+    const item = result.body?.result?.[0];
+    if (result.ok && result.body?.status === '1' && item?.SourceCode) {
+      record('Blockscout API', result, 'verified');
+      return { provider: 'Blockscout API', match: 'verified', metadata: item, attempts };
+    }
+    record('Blockscout API', result, result.status === 0 ? 'unreachable' : 'not_verified');
+  } else {
+    attempts.push({ provider: 'Blockscout API', status: 'not_configured' });
+  }
+
+  if (chain.blockscout) {
+    const result = await getJson(`${chain.blockscout}/api/v2/smart-contracts/${address}`);
+    const body = result.body;
+    if (result.ok && body && (body.is_verified === true || body.source_code || body.abi)) {
+      record('Blockscout instance', result, 'verified');
+      return { provider: 'Blockscout instance', match: 'verified', metadata: body, attempts };
+    }
+    record('Blockscout instance', result, result.status === 0 ? 'unreachable' : 'not_verified');
+  }
+
+  const sourcify = await getJson(EVM_SOURCE_PATH(chainId, address));
+  if (sourcify.ok && sourcify.body) {
+    record('Sourcify', sourcify, 'verified');
+    return { provider: 'Sourcify', match: 'full', metadata: sourcify.body, attempts };
+  }
+  record('Sourcify', sourcify, sourcify.status === 0 ? 'unreachable' : 'not_verified');
+  return { source: null, attempts };
 }
 
-function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, source }) {
+function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourceResult }) {
+  const source = sourceResult?.source;
   if (!source) {
     return {
       ok: true, chain: chain.name, chainId, address: checksummed, blockNumber,
-      verification: { verified: false, status: 'not_verified', message: 'Verified source was not found in Sourcify or the configured Blockscout verifier; this result is not a pass.' },
+      verification: { verified: false, status: 'not_verified', message: 'No usable verified source was returned by the configured providers; this result is not a pass.', providerAttempts: sourceResult?.attempts || [] },
       findings: [finding('source-verification', 'Verified source', 'unknown', 'definitive', 'Source verification is unavailable, so source-level conclusions are withheld.')],
-      summary: { riskLevel: 'unknown', pass: false, reason: 'Unverified contracts never receive a pass.' }
+      securityStatus: 'unknown', isMalicious: false,
+      summary: { riskLevel: 'unknown', pass: false, passReason: 'verification_unavailable', reason: 'Unverified contracts never receive a pass.' }
     };
   }
 
@@ -98,7 +143,8 @@ function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourc
     ok: true, chain: chain.name, chainId, address: checksummed, blockNumber,
     verification: { verified: true, status: 'verified', provider: source.provider, match: source.match },
     findings,
-    summary: { riskLevel: flagged ? 'elevated' : 'no_known_flags', pass: !flagged, reason: flagged ? `${flagged} heuristic risk flag(s) require review.` : 'No known heuristic flags were detected; this is not a guarantee of safety.' }
+    securityStatus: flagged ? 'review_required' : 'no_known_flags', isMalicious: false,
+    summary: { riskLevel: flagged ? 'elevated' : 'no_known_flags', pass: !flagged, passReason: flagged ? 'heuristic_flags_detected' : 'no_known_flags', reason: flagged ? `${flagged} heuristic risk flag(s) require review.` : 'No known heuristic flags were detected; this is not a guarantee of safety.' }
   };
 }
 
@@ -135,10 +181,11 @@ async function scanSolana(address) {
   return {
     ok: true, chain: SOLANA.name, chainId: SOLANA.id, address, slot: slotResponse.result,
     account: { owner: account.owner, executable, lamports: account.lamports, dataEncoding: 'base64' },
-    verification: { verified: false, status: 'not_verified', message: 'Solana verified-build status is not inferred from account data; this result is not a pass.' },
+    verification: { verified: false, status: 'not_verified', message: 'Solana verified-build status is not inferred from account data; this result is not a pass.', providerAttempts: [{ provider: 'Solana RPC', status: 'account_inspection_only' }] },
     findings: solanaFindings,
     token: isSplMint ? { standard: account.owner.startsWith('Tokenz') ? 'Token-2022' : 'SPL Token', supply: mintSupply, decimals } : undefined,
-    summary: { riskLevel: mintAuthorityPresent || freezeAuthorityPresent ? 'elevated' : 'unknown', pass: false, reason: 'Solana accounts are not treated as safe without verified program/source evidence.' }
+    securityStatus: mintAuthorityPresent || freezeAuthorityPresent ? 'review_required' : 'unknown', isMalicious: false,
+    summary: { riskLevel: mintAuthorityPresent || freezeAuthorityPresent ? 'elevated' : 'unknown', pass: false, passReason: 'verification_unavailable', reason: 'Solana accounts are not treated as safe without verified program/source evidence.' }
   };
 }
 
@@ -157,8 +204,8 @@ export async function scanContract({ chainId, address }) {
   const [code, blockNumber, source] = await Promise.all([
     provider.getCode(checksummed),
     provider.getBlockNumber(),
-    getVerifiedSource(normalizedChain, checksummed, chain).catch(() => null)
+    getVerifiedSource(normalizedChain, checksummed, chain).catch((error) => ({ source: null, attempts: [{ provider: 'verification_pipeline', status: error.name || 'failed' }] }))
   ]);
   if (code === '0x') return { ok: false, error: { code: 'NO_CONTRACT', message: 'No deployed contract bytecode exists at this address.' }, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber };
-  return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code, blockNumber, source });
+  return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code, blockNumber, sourceResult: { source: source.source || source, attempts: source.attempts || [] } });
 }

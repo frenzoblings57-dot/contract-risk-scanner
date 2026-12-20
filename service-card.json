@@ -22,7 +22,7 @@
   "results": "variable",
   "serving": {
     "backend": "The supplier-hosted contract-risk-scanner container behind a Pocket HA RelayMiner, with the RelayMiner REST backend pointed at the supplier's reachable backend address and port 8080.",
-    "implementations": ["contract-risk-scanner >= 1.1.0"],
+    "implementations": ["contract-risk-scanner >= 1.2.0"],
     "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#readme",
     "min_disk_gb": 1,
     "min_ram_gb": 1,

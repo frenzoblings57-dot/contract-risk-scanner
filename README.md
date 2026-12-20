@@ -113,6 +113,36 @@ Example response for an unverified deployed contract:
 
 The current implementation uses deterministic bytecode selector heuristics and Sourcify verification state. It intentionally does not claim that selector presence proves authorization, exploitability, or malicious intent.
 
+## Verification providers
+
+For EVM targets, the service tries providers in this order: Etherscan API V2, the unified Blockscout API, the chain's Blockscout instance, and Sourcify. Set the provider keys at runtime; never commit them:
+
+```bash
+export ETHERSCAN_API_KEY="..."
+export BLOCKSCOUT_API_KEY="..."
+```
+
+Etherscan V2 is the most practical primary provider for Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Optimism, and other supported EVM networks. Blockscout provides a second multi-chain path. Without either key, public instance access may be rate-limited or blocked, and the scanner may return an explicit unknown result even when the contract exists.
+
+The response includes `verification.providerAttempts`, so operators can see whether a provider was not configured, not verified, unreachable, or blocked. This is diagnostic information, not a reason to treat an unverified contract as safe.
+
+## Reading the result correctly
+
+`pass: false` is an approval-gate result, not a maliciousness verdict. The response separates these concepts:
+
+```json
+{
+  "securityStatus": "unknown",
+  "isMalicious": false,
+  "summary": {
+    "pass": false,
+    "passReason": "verification_unavailable"
+  }
+}
+```
+
+`securityStatus: unknown` means there is not enough verified evidence. `securityStatus: review_required` means heuristic or native-control findings need review. The service does not claim `isMalicious: true` from selector or authority presence alone.
+
 ## Run locally
 
 Requirements: Node.js 22 or newer.
