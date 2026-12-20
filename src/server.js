@@ -4,7 +4,7 @@ import { scanContract, supportedChains } from './scanner.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const MAX_BODY = 32 * 1024;
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const OPENAPI = readFileSync(new URL('../openapi.json', import.meta.url), 'utf8');
 
 function send(res, status, body) {
@@ -24,9 +24,13 @@ const server = http.createServer(async (req, res) => {
   try {
     let raw = '';
     for await (const chunk of req) { raw += chunk; if (raw.length > MAX_BODY) return send(res, 413, { ok: false, error: { code: 'BODY_TOO_LARGE', message: 'Request body exceeds 32 KiB.' } }); }
-    const body = JSON.parse(raw || '{}');
-    const result = await scanContract({ chainId: String(body.chainId ?? body.network ?? ''), address: body.contractAddress ?? body.address ?? body.programAddress });
-    return send(res, result.ok === false && result.error?.code === 'UNSUPPORTED_CHAIN' ? 400 : 200, result);
+    let body;
+    try { body = JSON.parse(raw); } catch { return send(res, 400, { ok: false, error: { code: 'INVALID_JSON', message: 'Request body must be valid JSON.' } }); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res, 400, { ok: false, error: { code: 'INVALID_BODY', message: 'Request body must be a JSON object.' } });
+    const chainId = body.chainId ?? body.network;
+    if (typeof chainId !== 'string' || !chainId.trim()) return send(res, 400, { ok: false, error: { code: 'INVALID_CHAIN_ID', message: 'chainId is required and must be a string.' } });
+    const result = await scanContract({ chainId: chainId.trim(), address: body.contractAddress ?? body.address ?? body.programAddress });
+    return send(res, result.ok === false && ['UNSUPPORTED_CHAIN', 'INVALID_ADDRESS', 'INVALID_CHAIN_ID'].includes(result.error?.code) ? 400 : 200, result);
   } catch (error) {
     console.error(error);
     return send(res, 500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'The scan could not be completed.' } });

@@ -1,6 +1,6 @@
 {
   "schema": "pocket-service-card/v1",
-  "description": "Contract Risk Scanner checks deployed EVM contracts and Solana accounts or programs for common control risks. EVM checks cover owner minting, blacklist or blocklist selectors, pausing, upgradeability, fee setters, and ownership status, with Sourcify and Blockscout verification fallbacks. Solana checks account existence, owner, executable status, and verified-build availability. Unverified targets return not_verified and never pass. Findings are triage heuristics, not an audit.",
+  "description": "Contract Risk Scanner checks deployed EVM contracts and Solana accounts or programs for common control risks. EVM checks cover owner minting, blacklist or blocklist selectors, pausing, upgradeability, fee setters, and ownership status, with Sourcify V2 and verified Blockscout API verification. Solana checks account type, authorities, Token-2022 extensions, and verified-build availability for executable programs. Every response is a JSON object. Findings are triage heuristics, not an audit.",
   "rpc_types": [
     {
       "type": "REST",
@@ -14,15 +14,15 @@
     {
       "kind": "openapi",
       "api": "contract-risk-scanner-api",
-      "url": "https://raw.githubusercontent.com/frenzoblings57-dot/contract-risk-scanner/main/openapi.json",
-      "notes": "OpenAPI contract for Contract Risk Scanner. Pin a release tag for production metadata."
+      "url": "https://raw.githubusercontent.com/frenzoblings57-dot/contract-risk-scanner/v1.4.0/openapi.json",
+      "notes": "OpenAPI contract for Contract Risk Scanner release v1.4.0. Every endpoint returns a JSON object."
     }
   ],
   "access": "public",
   "results": "variable",
   "serving": {
     "backend": "The supplier-hosted contract-risk-scanner container behind a Pocket HA RelayMiner, with the RelayMiner REST backend pointed at the supplier's reachable backend address and port 8080.",
-    "implementations": ["contract-risk-scanner >= 1.2.0"],
+    "implementations": ["contract-risk-scanner = 1.4.0"],
     "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#readme",
     "min_disk_gb": 1,
     "min_ram_gb": 1,

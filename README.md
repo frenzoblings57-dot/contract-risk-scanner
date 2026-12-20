@@ -2,7 +2,7 @@
 
 Contract Risk Scanner is a REST service for AI agents and developers who need a fast pre-action check before buying, approving, or integrating with a token contract or on-chain program.
 
-For EVM chains it examines deployed bytecode and available verified-source metadata for common control powers: owner minting, blacklist or blocklist functions, pausing, upgradeability, owner-changeable fees, and ownership status. Verification uses Sourcify first, a Blockscout-compatible explorer fallback, and optional Etherscan API V2 support. For Solana it inspects account existence, owner, executable status, SPL mint authority, freeze authority, slot, and account metadata. The service is deliberately conservative: an unverified contract or program is never presented as safe, and bytecode matches are marked as **heuristic** rather than treated as an audit.
+For EVM chains it examines deployed bytecode and available verified-source metadata for common control powers: owner minting, blacklist or blocklist functions, pausing, upgradeability, owner-changeable fees, and ownership status. Verification uses Sourcify Server V2, verified Blockscout APIs, and optional Etherscan API V2 support. For Solana it inspects account existence, owner, executable status, SPL mint authority, freeze authority, slot, and account metadata. The service is deliberately conservative: an unverified contract or program is never presented as safe, and bytecode matches are marked as **heuristic** rather than treated as an audit.
 
 **Pocket service ID:** `contract-risk-scanner`  
 **Supported EVM networks:** Ethereum (`1`), BNB Smart Chain (`56`), Base (`8453`), Arbitrum One (`42161`), Polygon (`137`), OP Mainnet (`10`), Avalanche C-Chain (`43114`), Linea (`59144`), Scroll (`534352`), zkSync Era (`324`), and Robinhood Chain (`4663`)  
@@ -79,7 +79,7 @@ Example response for an unverified deployed contract:
   "verification": {
     "verified": false,
     "status": "not_verified",
-    "message": "Verified source was not found in Sourcify full-match records; this result is not a pass."
+    "message": "Verified source was not found in verified-source providers; this result is not a pass."
   },
   "findings": [
     {
@@ -111,7 +111,7 @@ Example response for an unverified deployed contract:
 | `owner-fee` | Common fee setter selector detected |
 | `ownership` | Ownership renouncement cannot be proven from selector presence alone |
 
-The current implementation uses deterministic bytecode selector heuristics and Sourcify verification state. It intentionally does not claim that selector presence proves authorization, exploitability, or malicious intent.
+The current implementation uses opcode-aware selector extraction and verified-source provider state. It intentionally does not claim that selector presence proves authorization, exploitability, or malicious intent.
 
 Before EVM analysis, the scanner resolves EIP-1967 implementation slots and beacon proxies recursively up to three levels. If a beacon or proxy cannot be resolved safely, the response is `securityStatus: unknown` with `passReason: proxy_unresolved`; it does not analyze the proxy shell and issue a false approval. The response includes the `proxy` object so the operator can see whether the target was direct, an EIP-1967 proxy, a beacon, or unresolved.
 
@@ -167,12 +167,12 @@ The default RPC endpoints are public endpoints for the supported networks. Produ
 ## Docker
 
 ```bash
-docker build -t contract-risk-scanner:1.0.0 .
+docker build -t contract-risk-scanner:1.4.0 .
 docker run --rm -p 8080:8080 \
   -e RPC_ETHEREUM="https://your-ethereum-rpc" \
   -e RPC_BASE="https://your-base-rpc" \
   -e RPC_ARBITRUM="https://your-arbitrum-rpc" \
-  contract-risk-scanner:1.0.0
+  contract-risk-scanner:1.4.0
 ```
 
 The image runs as an unprivileged user and includes a Docker health check against `/health`.
