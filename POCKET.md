@@ -21,11 +21,11 @@ The service card is descriptive metadata. It is not proof of registration and do
 Build the image and run it on a persistent host:
 
 ```bash
-docker build -t contract-risk-scanner:1.4.0 .
+docker build -t contract-risk-scanner:1.4.1 .
 docker run -d --name contract-risk-scanner \
   --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
-  contract-risk-scanner:1.4.0
+  contract-risk-scanner:1.4.1
 ```
 
 Configure Pocket’s HA RelayMiner with the REST backend example in [`relayminer-service.example.yaml`](./relayminer-service.example.yaml). Put TLS and the public endpoint in front of the RelayMiner, not in this application container. Keep RelayMiner health and metrics ports private.

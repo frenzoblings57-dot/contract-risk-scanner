@@ -167,12 +167,12 @@ The default RPC endpoints are public endpoints for the supported networks. Produ
 ## Docker
 
 ```bash
-docker build -t contract-risk-scanner:1.4.0 .
+docker build -t contract-risk-scanner:1.4.1 .
 docker run --rm -p 8080:8080 \
   -e RPC_ETHEREUM="https://your-ethereum-rpc" \
   -e RPC_BASE="https://your-base-rpc" \
   -e RPC_ARBITRUM="https://your-arbitrum-rpc" \
-  contract-risk-scanner:1.4.0
+  contract-risk-scanner:1.4.1
 ```
 
 The image runs as an unprivileged user and includes a Docker health check against `/health`.

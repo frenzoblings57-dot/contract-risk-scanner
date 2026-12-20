@@ -17,6 +17,7 @@ const SOLANA = { id: 'solana-mainnet', name: 'Solana', rpc: () => process.env.RP
 const SUPPORTED_CHAINS = [...Object.keys(EVM_CHAINS), SOLANA.id];
 const EIP1967_IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const EIP1967_BEACON_SLOT = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50';
+const LEGACY_ZEPPELIN_IMPLEMENTATION_SLOT = '0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3';
 const IMPLEMENTATION_SELECTOR = '0x5c60da1b';
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxEb';
@@ -77,9 +78,11 @@ async function resolveProxy(provider, address, depth = 0, seen = new Set()) {
   if (depth >= 5 || seen.has(normalized)) return { address: normalized, kind: 'max_depth_or_cycle', depth };
   seen.add(normalized);
   let implementationSlot;
+  let legacyImplementationSlot;
   let beaconSlot;
   try {
     implementationSlot = await provider.getStorage(normalized, EIP1967_IMPLEMENTATION_SLOT);
+    legacyImplementationSlot = await provider.getStorage(normalized, LEGACY_ZEPPELIN_IMPLEMENTATION_SLOT);
     beaconSlot = await provider.getStorage(normalized, EIP1967_BEACON_SLOT);
   } catch (error) {
     return { address: normalized, kind: 'resolution_failed', depth, error: error?.code || error?.message || 'storage_read_failed' };
@@ -88,6 +91,11 @@ async function resolveProxy(provider, address, depth = 0, seen = new Set()) {
   if (implementation && implementation !== normalized) {
     const next = await resolveProxy(provider, implementation, depth + 1, seen);
     return { proxy: normalized, implementation, address: next.address, kind: 'eip1967', depth, next };
+  }
+  const legacyImplementation = addressFromStorage(legacyImplementationSlot);
+  if (legacyImplementation && legacyImplementation !== normalized) {
+    const next = await resolveProxy(provider, legacyImplementation, depth + 1, seen);
+    return { proxy: normalized, implementation: legacyImplementation, address: next.address, kind: 'legacy', depth, next };
   }
   const beacon = addressFromStorage(beaconSlot);
   if (beacon) {

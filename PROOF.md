@@ -1,9 +1,9 @@
 # S2-HI-04 proof status
 
-Release: `v1.4.0`
+Release: `v1.4.1`
 Service: `contract-risk-scanner`
 
-## Fixed in v1.4.0
+## Fixed in v1.4.1
 
 - Verified-source results are accepted only when a provider explicitly confirms source metadata. A missing-source object can never become `verified: true`.
 - Sourcify uses the current Server V2 contract endpoint.
@@ -16,7 +16,7 @@ Service: `contract-risk-scanner`
 - Scans have an approximately eight-second time limit and a bounded concurrency queue.
 - Function selectors are extracted from PUSH4 opcodes rather than matched against arbitrary bytecode text. Fee and blacklist selectors were corrected.
 - Invalid JSON, null bodies, and missing chain IDs return HTTP 400 JSON errors.
-- The service card and OpenAPI specification are pinned to release `v1.4.0`.
+- The service card and OpenAPI specification are pinned to release `v1.4.1`.
 
 ## Deterministic regression validation
 
@@ -38,6 +38,6 @@ The fake-RPC suite covers:
 
 ## Live validation
 
-The earlier live matrix found working RPC/scanner behavior across Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, OP Mainnet, Avalanche, Linea, Scroll, zkSync Era, Robinhood Chain, and Solana. The v1.4.0 release must be rechecked against operator-supplied production RPCs before registration because public endpoints can rate-limit or change.
+The earlier live matrix found working RPC/scanner behavior across Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, OP Mainnet, Avalanche, Linea, Scroll, zkSync Era, Robinhood Chain, and Solana. The v1.4.1 release must be rechecked against operator-supplied production RPCs before registration because public endpoints can rate-limit or change.
 
 These backend checks do not prove Pocket registration, Supplier activation, RelayMiner routing, or an on-chain claim. Those require the operator's funded Pocket credentials and persistent host.

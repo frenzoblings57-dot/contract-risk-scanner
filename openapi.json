@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Contract Risk Scanner API",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "description": "Multi-chain contract and program risk triage. EVM verification uses Sourcify V2 and verified Blockscout APIs; Solana accounts are inspected through RPC. Every response is a JSON object. Results are not audits."
   },
   "paths": {
