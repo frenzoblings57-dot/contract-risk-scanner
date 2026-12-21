@@ -1,0 +1,86 @@
+{
+  "generatedAt": "2026-12-21",
+  "rpc": "https://eth.api.pocket.network",
+  "results": [
+    {
+      "symbol": "LINK",
+      "name": "Chainlink",
+      "address": "0x514910771AF9Ca656af840dff83E8264EcF986CA",
+      "result": {
+        "ok": false,
+        "chain": "Ethereum",
+        "chainId": "1",
+        "address": "0x514910771AF9Ca656af840dff83E8264EcF986CA",
+        "error": {
+          "code": "RPC_ERROR",
+          "message": "All configured EVM RPC endpoints failed.",
+          "detail": "RPC_TIMEOUT"
+        }
+      }
+    },
+    {
+      "symbol": "UNI",
+      "name": "Uniswap",
+      "address": "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+      "result": {
+        "ok": false,
+        "chain": "Ethereum",
+        "chainId": "1",
+        "address": "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+        "error": {
+          "code": "RPC_ERROR",
+          "message": "All configured EVM RPC endpoints failed.",
+          "detail": "RPC_TIMEOUT"
+        }
+      }
+    },
+    {
+      "symbol": "AAVE",
+      "name": "Aave",
+      "address": "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
+      "result": {
+        "ok": false,
+        "chain": "Ethereum",
+        "chainId": "1",
+        "address": "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
+        "error": {
+          "code": "RPC_ERROR",
+          "message": "All configured EVM RPC endpoints failed.",
+          "detail": "RPC_TIMEOUT"
+        }
+      }
+    },
+    {
+      "symbol": "WLFI",
+      "name": "World Liberty Financial",
+      "address": "0xda5e1988097297dcdc1f90d4dfe7909e847cbef6",
+      "result": {
+        "ok": false,
+        "chain": "Ethereum",
+        "chainId": "1",
+        "address": "0xdA5e1988097297dCdc1f90D4dFE7909e847CBeF6",
+        "error": {
+          "code": "RPC_ERROR",
+          "message": "All configured EVM RPC endpoints failed.",
+          "detail": "RPC_TIMEOUT"
+        }
+      }
+    },
+    {
+      "symbol": "RENDER",
+      "name": "Render",
+      "address": "0x6de037ef9ad2725eb40118bb1702ebb27e4aeb24",
+      "result": {
+        "ok": false,
+        "chain": "Ethereum",
+        "chainId": "1",
+        "address": "0x6De037ef9aD2725EB40118Bb1702EBb27e4Aeb24",
+        "error": {
+          "code": "RPC_ERROR",
+          "message": "All configured EVM RPC endpoints failed.",
+          "detail": "RPC_TIMEOUT"
+        }
+      }
+    }
+  ]
+}
