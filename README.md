@@ -178,17 +178,17 @@ Then check readiness:
 curl http://127.0.0.1:8080/health
 ```
 
-The tracked default RPC endpoints use Pocket Network for Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Optimism, Avalanche, Linea, Scroll, zkSync Era, and Solana. Robinhood Chain uses `https://rpc.mainnet.chain.robinhood.com` by default, which is not a Pocket endpoint. Operators can override it with `RPC_ROBINHOOD`. Production operators can override each chain with `RPC_ETHEREUM`, `RPC_BSC`, `RPC_BASE`, `RPC_ARBITRUM`, `RPC_POLYGON`, `RPC_OPTIMISM`, `RPC_AVALANCHE`, `RPC_LINEA`, `RPC_SCROLL`, `RPC_ZKSYNC`, `RPC_ROBINHOOD`, and `RPC_SOLANA`. Give an override a comma-separated ordered list to enable failover, for example `RPC_BASE="https://primary.example,https://backup.example"`; optionally add comma-separated `RPC_BASE_FALLBACKS` URLs after the primary list. The scanner tries the next configured endpoint after an RPC error or per-endpoint timeout, with a 20-second overall scan limit and a maximum of four concurrent scans. Set `ETHERSCAN_API_KEY` to enable Etherscan API V2 source verification across supported EVM chains; the key is never returned in responses.
+The tracked default RPC endpoints use Pocket Network for Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Optimism, Avalanche, Linea, Scroll, zkSync Era, and Solana. Robinhood Chain uses `https://rpc.mainnet.chain.robinhood.com` by default, which is not a Pocket endpoint. Operators can override it with `RPC_ROBINHOOD`. Production operators can override each chain with `RPC_ETHEREUM`, `RPC_BSC`, `RPC_BASE`, `RPC_ARBITRUM`, `RPC_POLYGON`, `RPC_OPTIMISM`, `RPC_AVALANCHE`, `RPC_LINEA`, `RPC_SCROLL`, `RPC_ZKSYNC`, `RPC_ROBINHOOD`, and `RPC_SOLANA`. Give an override a comma-separated ordered list to enable failover, for example `RPC_BASE="https://primary.example,https://backup.example"`; optionally add comma-separated `RPC_BASE_FALLBACKS` URLs after the primary list. Pocket endpoints remain the defaults; for production Ethereum pre-trade simulations, configure a supplier-owned `RPC_ETHEREUM` and retain Pocket in `RPC_ETHEREUM_FALLBACKS` or use another independent provider as fallback. The scanner tries the next configured endpoint after an RPC error or per-endpoint timeout, with a 20-second overall scan limit and a maximum of four concurrent scans. Set `ETHERSCAN_API_KEY` to enable Etherscan API V2 source verification across supported EVM chains; the key is never returned in responses.
 
 ## Docker
 
 ```bash
-docker build -t contract-risk-scanner:1.5.0 .
+docker build -t contract-risk-scanner:1.5.1 .
 docker run --rm -p 8080:8080 \
   -e RPC_ETHEREUM="https://your-ethereum-rpc" \
   -e RPC_BASE="https://your-base-rpc" \
   -e RPC_ARBITRUM="https://your-arbitrum-rpc" \
-  contract-risk-scanner:1.5.0
+  contract-risk-scanner:1.5.1
 ```
 
 The image runs as an unprivileged user and includes a Docker health check against `/health`.

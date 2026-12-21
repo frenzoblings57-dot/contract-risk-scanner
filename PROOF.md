@@ -1,6 +1,6 @@
-# v1.5.0 proof status
+# v1.5.1 proof status
 
-Release: `v1.5.0`
+Release: `v1.5.1`
 
 Service: `contract-risk-scanner`
 
@@ -12,7 +12,7 @@ The simulation currently supports Ethereum mainnet only, defaults to `0.001 ETH`
 
 A sell revert after a successful buy is reported only as a possible sell restriction, not proof of a honeypot or malicious intent. A successful sell is limited to the tested account, amount, block, and route, and is not a safety verdict. Unsupported chains or pairs, unavailable RPC/simulator, missing blocks, failed buys, and timeouts are unsupported or inconclusive. The response makes no safety claim. Honeypot.is and GoPlus APIs are not integrated.
 
-Package, lockfile, runtime, OpenAPI, service card, Dockerfile, README, and Pocket notes are aligned to v1.5.0. Docker uses a glibc-based Node image for Anvil compatibility and a Node-native healthcheck. There was no prior changelog file; `CHANGELOG.md` records this release and the v1.4.2 work retained in the repository.
+Package, lockfile, runtime, OpenAPI, service card, Dockerfile, README, and Pocket notes are aligned to v1.5.1. Docker uses a glibc-based Node image for Anvil compatibility and a Node-native healthcheck. There was no prior changelog file; `CHANGELOG.md` records this release and the v1.4.2 work retained in the repository.
 
 ## Deterministic validation
 

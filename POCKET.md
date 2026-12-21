@@ -5,7 +5,7 @@ This repository contains a proposed Pocket service package for `contract-risk-sc
 ## Service metadata
 
 - Service ID: `contract-risk-scanner`
-- Release: `1.5.0`
+- Release: `1.5.1`
 - Card: [`service-card.json`](./service-card.json)
 - OpenAPI: [`openapi.json`](./openapi.json)
 - Backend port: `8080`

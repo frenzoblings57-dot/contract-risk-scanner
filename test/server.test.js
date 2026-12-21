@@ -23,11 +23,12 @@ function fakeProvider({ code = '0x6000', implementation = null, storageError = f
 }
 
 function token2022Mint({ permanentDelegate = false } = {}) {
-  const base = Buffer.alloc(82);
+  const base = Buffer.alloc(166);
   base.writeUInt32LE(0, 0); // no mint authority
   base.writeBigUInt64LE(1000n, 36);
   base[44] = 6;
   base.writeUInt32LE(0, 46); // no freeze authority
+  base[165] = 1; // account type: mint
   const extension = permanentDelegate ? Buffer.from([12, 0, 32, 0, ...new Array(32).fill(1)]) : Buffer.alloc(0);
   return Buffer.concat([base, extension]).toString('base64');
 }
@@ -93,7 +94,7 @@ test('storage failures never become direct contracts', async () => {
 });
 
 test('Token-2022 permanent delegate is a high-risk finding', async () => {
-  const account = { owner: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxEb', executable: false, lamports: 1, data: [token2022Mint({ permanentDelegate: true }), 'base64'] };
+  const account = { owner: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', executable: false, lamports: 1, data: [token2022Mint({ permanentDelegate: true }), 'base64'] };
   __setTestAdapters({ fetch: solanaFetch(account) });
   const result = await scanContract({ chainId: 'solana-mainnet', address: 'So11111111111111111111111111111111111111112' });
   assert.equal(result.token.standard, 'Token-2022');
@@ -113,6 +114,7 @@ test('Solana token accounts are not interpreted as mints', async () => {
 
 test('unsupported and malformed addresses remain client errors', async () => {
   assert.equal((await scanContract({ chainId: '999', address: '0x0' })).error.code, 'UNSUPPORTED_CHAIN');
+  assert.equal((await scanContract({ chainId: '__proto__', address: '0x0' })).error.code, 'UNSUPPORTED_CHAIN');
   assert.equal((await scanContract({ chainId: '1', address: 'bad' })).error.code, 'INVALID_ADDRESS');
 });
 

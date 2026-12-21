@@ -7,7 +7,7 @@ import { pretradeScan } from './pretrade.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const MAX_BODY = 32 * 1024;
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const OPENAPI = readFileSync(new URL('../openapi.json', import.meta.url), 'utf8');
 
 function send(res, status, body) {

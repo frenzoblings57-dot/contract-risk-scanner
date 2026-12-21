@@ -28,7 +28,7 @@ const EIP1967_BEACON_SLOT = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6
 const LEGACY_ZEPPELIN_IMPLEMENTATION_SLOT = '0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3';
 const IMPLEMENTATION_SELECTOR = '0x5c60da1b';
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxEb';
+const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 const TOKEN_2022_PERMANENT_DELEGATE = 12;
 const MAX_SCAN_MS = 20000;
 const MAX_RPC_ATTEMPT_MS = 8000;
@@ -224,7 +224,7 @@ function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourc
 function validSolanaAddress(address) { return typeof address === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address); }
 function parseToken2022Extensions(rawData) {
   const extensions = [];
-  for (let offset = 82; offset + 4 <= rawData.length;) {
+  for (let offset = 166; offset + 4 <= rawData.length;) {
     const type = rawData.readUInt16LE(offset); const length = rawData.readUInt16LE(offset + 2);
     if (!type || offset + 4 + length > rawData.length) break;
     extensions.push({ type, length }); offset += 4 + length;
@@ -283,7 +283,7 @@ async function getOwnershipStatus(provider, target, hasOwnerGetter) {
 async function scanContractInternal({ chainId, address }) {
   const normalizedChain = typeof chainId === 'string' ? chainId : '';
   if (normalizedChain === SOLANA.id || normalizedChain === 'solana') return scanSolana(address);
-  const chain = EVM_CHAINS[normalizedChain];
+  const chain = Object.hasOwn(EVM_CHAINS, normalizedChain) ? EVM_CHAINS[normalizedChain] : null;
   if (!chain) return { ok: false, error: { code: 'UNSUPPORTED_CHAIN', message: `Supported chains: ${SUPPORTED_CHAINS.join(', ')}.` } };
   let checksummed; try { checksummed = getAddress(address); } catch { return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'contractAddress must be a valid EVM address.' } }; }
 
