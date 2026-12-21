@@ -1,186 +1,146 @@
 # Contract Risk Scanner report
 
-The fixed scanner is pushed to GitHub as `v1.5.0` and passes all 25 automated tests. The code now accepts Sourcify `exact_match` responses and adds plain-language `summary.headline` and `summary.nextStep` fields. A post-fix live rescan was attempted through Pocket Network, but all five requests timed out, so the earlier successful token findings remain the latest completed token evidence and are not presented as new post-fix results.
+The scanner’s global scan limit is now 20 seconds and each RPC attempt can run for up to 8 seconds. The change is pushed to `master` at commit `2277f20`. The existing `v1.5.0` tag was not moved. The fresh five-token run completed successfully for all five tokens through Pocket Ethereum RPC.
 
-## Release under review
+## Build and validation
 
 - Repository: [frenzoblings57-dot/contract-risk-scanner][1]
 - Branch: `master`
-- Commit: `f1bdbf0` (`Fix Sourcify exact_match, clarify results`)
-- Tag: `v1.5.0`
+- Current commit: `2277f2009d3e900d107fa522678dbf2d9ecc2baf`
+- Previous release tag: `v1.5.0` at `f1bdbf04d1e4f21065d4419b918dc24769cf518a`
 - Package version: `1.5.0`
-- Test date: `2026-12-21`
+- Test result: **25 passed, 0 failed**
+- Scan mode: `fresh: true`
+- Ethereum RPC: `https://eth.api.pocket.network`
+- Scan date: `2026-12-21`
 
-The release is available at [GitHub commit f1bdbf0][2].
+The timeout and documentation commit is [available on GitHub][2].
 
-## Changes in this release
+## Code changes
 
-The scanner now treats both `match` and `exact_match` as verified Sourcify results. This prevents a verified contract from being incorrectly reported as unverified when Sourcify uses the newer match value.
+`MAX_SCAN_MS` changed from `8000` to `20000` milliseconds. `MAX_RPC_ATTEMPT_MS` changed from `2200` to `8000` milliseconds.
 
-Every result with a summary now includes:
+The README now describes the 20-second scan limit. It also states that Robinhood Chain uses `https://rpc.mainnet.chain.robinhood.com` by default, which is not a Pocket endpoint. Operators can override Robinhood with `RPC_ROBINHOOD`.
 
-- `summary.headline`: a plain-English statement of what the result means.
-- `summary.nextStep`: a plain-English statement of what to do next.
+The scanner continues to use Pocket Network defaults for Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Optimism, Avalanche, Linea, Scroll, zkSync Era, and Solana.
 
-The OpenAPI schema and README document these fields. The test suite includes coverage for both Sourcify match formats.
+## Fresh five-token results
 
-## Pocket RPC configuration
+These are the actual results returned by the scanner with `fresh: true`.
 
-The tracked scanner defaults use Pocket Network for every Pocket-supported chain:
-
-| Network | Pocket endpoint |
-|---|---|
-| Ethereum | `https://eth.api.pocket.network` |
-| BNB Smart Chain | `https://bsc.api.pocket.network` |
-| Base | `https://base.api.pocket.network` |
-| Arbitrum One | `https://arb-one.api.pocket.network` |
-| Polygon | `https://poly.api.pocket.network` |
-| OP Mainnet | `https://op.api.pocket.network` |
-| Avalanche C-Chain | `https://avax.api.pocket.network` |
-| Linea | `https://linea.api.pocket.network` |
-| Scroll | `https://scroll.api.pocket.network` |
-| zkSync Era | `https://zksync-era.api.pocket.network` |
-| Solana mainnet | `https://solana.api.pocket.network` |
-
-Endpoint probes previously returned valid responses for all eleven configured networks. Pocket’s current public supported-chain list does not include Robinhood Chain, so the scanner keeps Robinhood as an operator-supplied override rather than assigning a non-Pocket endpoint. [3]
-
-## Automated validation
-
-The release passed the complete test suite:
-
-```text
-25 tests passed
-0 failed
-0 skipped
-```
-
-The two new tests verify that both `match` and `exact_match` Sourcify responses are accepted and produce a plain-language headline.
-
-## Post-fix live rescan
-
-After commit `f1bdbf0`, the five token requests were run with `https://eth.api.pocket.network` through the scanner’s eight-second scan limit. Each request returned:
-
-```json
-{
-  "ok": false,
-  "error": {
-    "code": "RPC_ERROR",
-    "message": "All configured EVM RPC endpoints failed.",
-    "detail": "RPC_TIMEOUT"
-  }
-}
-```
-
-The timeout affected LINK, UNI, AAVE, WLFI, and RENDER. Because no contract response was produced, the post-fix attempt provides no new verification, proxy, finding, or security decision for any token.
-
-## Latest completed five-token evidence
-
-The table below records the latest successful five-token run. It was completed through Pocket RPC before the fix commit, at commit `a621974`. The fix changes source-match interpretation and adds explanation fields; it does not change the underlying proxy or selector rules.
-
-| Token | Address | Block | Source status | Proxy | Decision | Plain meaning |
-|---|---|---:|---|---|---|---|
-| LINK | `0x514910771AF9Ca656af840dff83E8264EcF986CA` | 26,676,575 | Verified by Sourcify V2 | Direct | `no_known_flags_found` | No known warning signs found; review source or an independent audit before a high-value transaction. |
-| UNI | `0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984` | 26,676,575 | Verified by Sourcify V2 | Direct | `review_required` | Manual review is needed because a possible mint surface was detected. |
-| AAVE | `0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9` | 26,676,575 | Not verified | EIP-1967 | `unknown` | Treat as unapproved until source is confirmed and the proxy implementation is reviewed. |
-| WLFI | `0xda5e1988097297dcdc1f90d4dfe7909e847cbef6` | 26,676,576 | Not verified | EIP-1967 | `unknown` | Treat as unapproved until source, owner control, blacklist behavior, and proxy administration are reviewed. |
-| RENDER | `0x6de037ef9ad2725eb40118bb1702EBb27e4Aeb24` | 26,676,576 | Verified by Sourcify V2 | Legacy | `review_required` | Manual review is needed because an active owner and upgradeable legacy proxy were detected. |
+| Token | Block | Verification | Proxy | Security status | Decision | Plain-language result |
+|---|---:|---|---|---|---|---|
+| LINK | 26,676,646 | Sourcify V2 `match` | Direct | `no_known_flags` | `no_known_flags_found` | No known warning signs found. This is not a safety guarantee. |
+| UNI | 26,676,647 | Sourcify V2 `match` | Direct | `review_required` | `review_required` | Needs manual review because a possible mint surface was detected. |
+| AAVE | 26,676,647 | Sourcify V2 `exact_match` | EIP-1967 | `review_required` | `review_required` | Needs manual review because an upgradeable proxy was resolved. |
+| WLFI | 26,676,648 | Sourcify V2 `exact_match` | EIP-1967 | `review_required` | `review_required` | Needs manual review because owner/admin, blacklist, upgradeability, and active ownership signals were detected. |
+| RENDER | 26,676,650 | Sourcify V2 `match` | Legacy | `review_required` | `review_required` | Needs manual review because an active owner and upgradeable legacy proxy were detected. |
 
 ### LINK
 
-The scanner confirmed verified source through Sourcify V2 and classified LINK as a direct contract. It detected no known owner/admin, mint, blacklist, pause, upgrade, fee-setter, or ownership signals.
+Contract: `0x514910771AF9Ca656af840dff83E8264EcF986CA`
 
-Expected plain-language result:
+The scanner confirmed verified source through Sourcify V2 with `match`. It classified LINK as a direct contract. No known owner/admin, mint, blacklist, pause, upgrade, fee-setter, or ownership signals were detected.
 
 ```text
-headline: No known warning signs found. This is not a safety guarantee.
-nextStep: Review the source or an independent audit before a high-value transaction.
+securityStatus: no_known_flags
+summary.decision: no_known_flags_found
+summary.headline: No known warning signs found. This is not a safety guarantee.
+summary.nextStep: Review the source or an independent audit before a high-value transaction.
 ```
 
 ### UNI
 
-The scanner confirmed verified source and classified UNI as a direct contract. It detected the mint-related selector `0x40c10f19`.
+Contract: `0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984`
 
-Expected plain-language result:
+The scanner confirmed verified source through Sourcify V2 with `match`. It classified UNI as a direct contract. It detected the mint-related selector `0x40c10f19`.
 
 ```text
-headline: Needs a manual review. Signals seen: Possible mint surface.
-nextStep: Check who controls these powers and what limits apply.
+securityStatus: review_required
+summary.decision: review_required
+summary.headline: Needs a manual review. Signals seen: Possible mint surface.
+summary.nextStep: Check who controls these powers and what limits apply.
 ```
 
 The selector is a heuristic bytecode signal. The scan did not establish who can call the function or whether minting is restricted.
 
 ### AAVE
 
-The scanner resolved an EIP-1967 proxy:
+Contract: `0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9`
+
+The scanner confirmed verified source through Sourcify V2 with `exact_match`. It resolved this EIP-1967 proxy:
 
 ```text
 Proxy:         0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9
 Implementation: 0x5D4Aa78B08Bc7C530e21bf7447988b1Be7991322
 ```
 
-Verified source was not confirmed. The proxy was flagged as upgradeable. The result was `unknown` because source-level conclusions were unavailable.
-
-Expected plain-language result:
+The upgradeable proxy was the only flagged finding in the returned result.
 
 ```text
-headline: Could not finish the check, so treat this as unapproved. Signals seen: Upgradeable proxy or selector.
-nextStep: Confirm the source on a block explorer, then rescan.
+securityStatus: review_required
+summary.decision: review_required
+summary.headline: Needs a manual review. Signals seen: Upgradeable proxy or selector.
+summary.nextStep: Check who controls these powers and what limits apply.
 ```
 
 ### WLFI
 
-The scanner resolved an EIP-1967 proxy:
+Contract: `0xda5e1988097297dcdc1f90d4dfe7909e847cbef6`
+
+The scanner confirmed verified source through Sourcify V2 with `exact_match`. It resolved this EIP-1967 proxy:
 
 ```text
 Proxy:         0xdA5e1988097297dCdc1f90D4dFE7909e847CBeF6
 Implementation: 0x73FE14fF5A25e4363a72828cccD8444f0748FDE7
 ```
 
-Verified source was not confirmed. The scanner detected an owner/admin selector, a blacklist-related selector, an upgradeable proxy, and an active owner:
+The scanner detected four flagged findings:
+
+- possible owner/admin selector: `0x8da5cb5b`
+- possible blacklist selector: `0xfe575a87`
+- upgradeable proxy
+- active owner: `0x5be9a4959308A0D0c7bC0870E319314d8D957dBB`
 
 ```text
-Owner: 0x5be9a4959308A0D0c7bC0870E319314d8D957dBB
-```
-
-The result was `unknown` because source-level conclusions were unavailable.
-
-Expected plain-language result:
-
-```text
-headline: Could not finish the check, so treat this as unapproved. Signals seen: Possible owner/admin surface, Possible blacklist/blocklist surface, Upgradeable proxy or selector, Ownership status.
-nextStep: Confirm the source on a block explorer, then rescan.
+securityStatus: review_required
+summary.decision: review_required
+summary.headline: Needs a manual review. Signals seen: Possible owner/admin surface, Possible blacklist/blocklist surface, Upgradeable proxy or selector, Ownership status.
+summary.nextStep: Check who controls these powers and what limits apply.
 ```
 
 ### RENDER
 
-The scanner resolved a legacy proxy:
+Contract: `0x6de037ef9ad2725eb40118bb1702ebb27e4aeb24`
+
+The scanner confirmed verified source through Sourcify V2 with `match`. It resolved this legacy proxy:
 
 ```text
-Proxy:         0x6De037ef9ad2725EB40118Bb1702EBb27e4Aeb24
+Proxy:         0x6De037ef9aD2725EB40118Bb1702EBb27e4Aeb24
 Implementation: 0x1a1fdf27c5e6784d1cEbF256A8A5Cc0877e73Af0
 ```
 
-Sourcify confirmed verified source. The scanner detected an active owner and upgradeability:
+The scanner detected an owner/admin selector, an upgradeable proxy, and an active owner:
 
 ```text
 Owner: 0xDE68d53200577005CB716Aaff0523b11a62084e8
 ```
 
-Expected plain-language result:
-
 ```text
-headline: Needs a manual review. Signals seen: Possible owner/admin surface, Upgradeable proxy or selector, Ownership status.
-nextStep: Check who controls these powers and what limits apply.
+securityStatus: review_required
+summary.decision: review_required
+summary.headline: Needs a manual review. Signals seen: Possible owner/admin surface, Upgradeable proxy or selector, Ownership status.
+summary.nextStep: Check who controls these powers and what limits apply.
 ```
 
-## Deployment state
+## Raw output
 
-The GitHub `master` branch contains commit `f1bdbf0`, and tag `v1.5.0` points to that commit. The code and tests are pushed. The ignored local `.env` file is not stored in Git; deployments must configure their runtime environment with the Pocket endpoints separately or rely on the tracked defaults.
+The complete JSON returned by the fresh scan is stored in [FIXED-FIVE-TOKEN-OUTPUTS.json][3].
 
-The latest post-fix live scan attempt was inconclusive because Pocket RPC requests timed out within the scanner limit. A successful production deployment should monitor RPC timeout rates and provide an operator-configured Pocket endpoint or a Pocket-backed service with sufficient capacity.
+The scanner reports evidence and review signals. It does not provide an audit, a safety guarantee, or a maliciousness verdict from selector presence alone.
 
 ## References
 
 [1]: https://github.com/frenzoblings57-dot/contract-risk-scanner "Contract Risk Scanner public GitHub repository"
-[2]: https://github.com/frenzoblings57-dot/contract-risk-scanner/commit/f1bdbf0 "Fix Sourcify exact_match, clarify results"
-[3]: https://docs.pocket.network/developers/supported-chains/ "Pocket Network public RPC supported chains"
+[2]: https://github.com/frenzoblings57-dot/contract-risk-scanner/commit/2277f20 "Increase scan timeout and clarify Robinhood RPC"
+[3]: https://github.com/frenzoblings57-dot/contract-risk-scanner/blob/master/FIXED-FIVE-TOKEN-OUTPUTS.json "Fresh five-token scanner JSON output"

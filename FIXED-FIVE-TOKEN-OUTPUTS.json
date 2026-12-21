@@ -1,86 +1,558 @@
 {
   "generatedAt": "2026-12-21",
+  "scannerCommit": "2277f2009d3e900d107fa522678dbf2d9ecc2baf",
   "rpc": "https://eth.api.pocket.network",
+  "fresh": true,
   "results": [
     {
       "symbol": "LINK",
       "name": "Chainlink",
       "address": "0x514910771AF9Ca656af840dff83E8264EcF986CA",
       "result": {
-        "ok": false,
+        "ok": true,
         "chain": "Ethereum",
         "chainId": "1",
         "address": "0x514910771AF9Ca656af840dff83E8264EcF986CA",
-        "error": {
-          "code": "RPC_ERROR",
-          "message": "All configured EVM RPC endpoints failed.",
-          "detail": "RPC_TIMEOUT"
+        "blockNumber": 26676646,
+        "proxy": {
+          "address": "0x514910771AF9Ca656af840dff83E8264EcF986CA",
+          "kind": "direct",
+          "depth": 0
+        },
+        "verification": {
+          "verified": true,
+          "status": "verified",
+          "provider": "Sourcify V2",
+          "match": "match"
+        },
+        "findings": [
+          {
+            "id": "source-verification",
+            "label": "Verified source",
+            "status": "verified",
+            "certainty": "definitive",
+            "reason": "A source provider reports a verified match; this is not an audit.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-power",
+            "label": "Possible owner/admin surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common owner/admin selector was detected; custom access controls may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-mint",
+            "label": "Possible mint surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known mint selector was detected; custom mint logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "blacklist",
+            "label": "Possible blacklist/blocklist surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known blacklist selector was detected; custom restrictions may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "pausable",
+            "label": "Possible pause surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common pause selector was detected; custom pause logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "upgradeable",
+            "label": "Upgradeable proxy or selector",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No recognized proxy or upgrade selector was detected.",
+            "evidence": {
+              "proxy": false
+            }
+          },
+          {
+            "id": "owner-fee",
+            "label": "Possible fee setter surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known fee setter was detected; custom fee logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "ownership",
+            "label": "Ownership status",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No owner() getter selector was detected; ownership status cannot be inferred.",
+            "evidence": {}
+          }
+        ],
+        "securityStatus": "no_known_flags",
+        "isMalicious": false,
+        "summary": {
+          "riskLevel": "no_known_flags",
+          "pass": true,
+          "passReason": "no_known_flags",
+          "reason": "No known flags were detected; this is not a safety guarantee.",
+          "decision": "no_known_flags_found",
+          "headline": "No known warning signs found. This is not a safety guarantee.",
+          "nextStep": "Review the source or an independent audit before a high-value transaction."
         }
-      }
+      },
+      "elapsedMs": 7055
     },
     {
       "symbol": "UNI",
       "name": "Uniswap",
       "address": "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
       "result": {
-        "ok": false,
+        "ok": true,
         "chain": "Ethereum",
         "chainId": "1",
         "address": "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
-        "error": {
-          "code": "RPC_ERROR",
-          "message": "All configured EVM RPC endpoints failed.",
-          "detail": "RPC_TIMEOUT"
+        "blockNumber": 26676647,
+        "proxy": {
+          "address": "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+          "kind": "direct",
+          "depth": 0
+        },
+        "verification": {
+          "verified": true,
+          "status": "verified",
+          "provider": "Sourcify V2",
+          "match": "match"
+        },
+        "findings": [
+          {
+            "id": "source-verification",
+            "label": "Verified source",
+            "status": "verified",
+            "certainty": "definitive",
+            "reason": "A source provider reports a verified match; this is not an audit.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-power",
+            "label": "Possible owner/admin surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common owner/admin selector was detected; custom access controls may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-mint",
+            "label": "Possible mint surface",
+            "status": "flagged",
+            "certainty": "heuristic",
+            "reason": "A known mint-related selector is present in bytecode; selector presence does not prove unrestricted minting or caller permissions.",
+            "evidence": {
+              "selector": "40c10f19"
+            }
+          },
+          {
+            "id": "blacklist",
+            "label": "Possible blacklist/blocklist surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known blacklist selector was detected; custom restrictions may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "pausable",
+            "label": "Possible pause surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common pause selector was detected; custom pause logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "upgradeable",
+            "label": "Upgradeable proxy or selector",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No recognized proxy or upgrade selector was detected.",
+            "evidence": {
+              "proxy": false
+            }
+          },
+          {
+            "id": "owner-fee",
+            "label": "Possible fee setter surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known fee setter was detected; custom fee logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "ownership",
+            "label": "Ownership status",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No owner() getter selector was detected; ownership status cannot be inferred.",
+            "evidence": {}
+          }
+        ],
+        "securityStatus": "review_required",
+        "isMalicious": false,
+        "summary": {
+          "riskLevel": "elevated",
+          "pass": false,
+          "passReason": "heuristic_flags_detected",
+          "reason": "1 heuristic finding(s) require review; these are not maliciousness verdicts.",
+          "decision": "review_required",
+          "headline": "Needs a manual review. Signals seen: Possible mint surface.",
+          "nextStep": "Check who controls these powers and what limits apply."
         }
-      }
+      },
+      "elapsedMs": 5860
     },
     {
       "symbol": "AAVE",
       "name": "Aave",
       "address": "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
       "result": {
-        "ok": false,
+        "ok": true,
         "chain": "Ethereum",
         "chainId": "1",
         "address": "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
-        "error": {
-          "code": "RPC_ERROR",
-          "message": "All configured EVM RPC endpoints failed.",
-          "detail": "RPC_TIMEOUT"
+        "blockNumber": 26676647,
+        "proxy": {
+          "proxy": "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
+          "implementation": "0x5D4Aa78B08Bc7C530e21bf7447988b1Be7991322",
+          "address": "0x5D4Aa78B08Bc7C530e21bf7447988b1Be7991322",
+          "kind": "eip1967",
+          "depth": 0,
+          "next": {
+            "address": "0x5D4Aa78B08Bc7C530e21bf7447988b1Be7991322",
+            "kind": "direct",
+            "depth": 1
+          }
+        },
+        "verification": {
+          "verified": true,
+          "status": "verified",
+          "provider": "Sourcify V2",
+          "match": "exact_match"
+        },
+        "findings": [
+          {
+            "id": "source-verification",
+            "label": "Verified source",
+            "status": "verified",
+            "certainty": "definitive",
+            "reason": "A source provider reports a verified match; this is not an audit.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-power",
+            "label": "Possible owner/admin surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common owner/admin selector was detected; custom access controls may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-mint",
+            "label": "Possible mint surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known mint selector was detected; custom mint logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "blacklist",
+            "label": "Possible blacklist/blocklist surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known blacklist selector was detected; custom restrictions may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "pausable",
+            "label": "Possible pause surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common pause selector was detected; custom pause logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "upgradeable",
+            "label": "Upgradeable proxy or selector",
+            "status": "flagged",
+            "certainty": "definitive",
+            "reason": "A proxy implementation was resolved; implementation and admin controls require review.",
+            "evidence": {
+              "proxy": true
+            }
+          },
+          {
+            "id": "owner-fee",
+            "label": "Possible fee setter surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known fee setter was detected; custom fee logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "ownership",
+            "label": "Ownership status",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No owner() getter selector was detected; ownership status cannot be inferred.",
+            "evidence": {}
+          }
+        ],
+        "securityStatus": "review_required",
+        "isMalicious": false,
+        "summary": {
+          "riskLevel": "elevated",
+          "pass": false,
+          "passReason": "heuristic_flags_detected",
+          "reason": "1 heuristic finding(s) require review; these are not maliciousness verdicts.",
+          "decision": "review_required",
+          "headline": "Needs a manual review. Signals seen: Upgradeable proxy or selector.",
+          "nextStep": "Check who controls these powers and what limits apply."
         }
-      }
+      },
+      "elapsedMs": 6819
     },
     {
       "symbol": "WLFI",
       "name": "World Liberty Financial",
       "address": "0xda5e1988097297dcdc1f90d4dfe7909e847cbef6",
       "result": {
-        "ok": false,
+        "ok": true,
         "chain": "Ethereum",
         "chainId": "1",
         "address": "0xdA5e1988097297dCdc1f90D4dFE7909e847CBeF6",
-        "error": {
-          "code": "RPC_ERROR",
-          "message": "All configured EVM RPC endpoints failed.",
-          "detail": "RPC_TIMEOUT"
+        "blockNumber": 26676648,
+        "proxy": {
+          "proxy": "0xdA5e1988097297dCdc1f90D4dFE7909e847CBeF6",
+          "implementation": "0x73FE14fF5A25e4363a72828cccD8444f0748FDE7",
+          "address": "0x73FE14fF5A25e4363a72828cccD8444f0748FDE7",
+          "kind": "eip1967",
+          "depth": 0,
+          "next": {
+            "address": "0x73FE14fF5A25e4363a72828cccD8444f0748FDE7",
+            "kind": "direct",
+            "depth": 1
+          }
+        },
+        "verification": {
+          "verified": true,
+          "status": "verified",
+          "provider": "Sourcify V2",
+          "match": "exact_match"
+        },
+        "findings": [
+          {
+            "id": "source-verification",
+            "label": "Verified source",
+            "status": "verified",
+            "certainty": "definitive",
+            "reason": "A source provider reports a verified match; this is not an audit.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-power",
+            "label": "Possible owner/admin surface",
+            "status": "flagged",
+            "certainty": "heuristic",
+            "reason": "A known owner/admin selector is present in bytecode; selector presence does not prove the function is enabled or who can call it.",
+            "evidence": {
+              "selector": "8da5cb5b"
+            }
+          },
+          {
+            "id": "owner-mint",
+            "label": "Possible mint surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known mint selector was detected; custom mint logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "blacklist",
+            "label": "Possible blacklist/blocklist surface",
+            "status": "flagged",
+            "certainty": "heuristic",
+            "reason": "A known blacklist selector is present in bytecode; this does not establish that a tested trader is blocked.",
+            "evidence": {
+              "selector": "fe575a87"
+            }
+          },
+          {
+            "id": "pausable",
+            "label": "Possible pause surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common pause selector was detected; custom pause logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "upgradeable",
+            "label": "Upgradeable proxy or selector",
+            "status": "flagged",
+            "certainty": "definitive",
+            "reason": "A proxy implementation was resolved; implementation and admin controls require review.",
+            "evidence": {
+              "proxy": true
+            }
+          },
+          {
+            "id": "owner-fee",
+            "label": "Possible fee setter surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known fee setter was detected; custom fee logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "ownership",
+            "label": "Ownership status",
+            "status": "flagged",
+            "certainty": "definitive",
+            "reason": "owner() returned a nonzero address; active ownership requires review.",
+            "evidence": {
+              "status": "active",
+              "owner": "0x5be9a4959308A0D0c7bC0870E319314d8D957dBB"
+            }
+          }
+        ],
+        "securityStatus": "review_required",
+        "isMalicious": false,
+        "summary": {
+          "riskLevel": "elevated",
+          "pass": false,
+          "passReason": "heuristic_flags_detected",
+          "reason": "4 heuristic finding(s) require review; these are not maliciousness verdicts.",
+          "decision": "review_required",
+          "headline": "Needs a manual review. Signals seen: Possible owner/admin surface, Possible blacklist/blocklist surface, Upgradeable proxy or selector, Ownership status.",
+          "nextStep": "Check who controls these powers and what limits apply."
         }
-      }
+      },
+      "elapsedMs": 8150
     },
     {
       "symbol": "RENDER",
       "name": "Render",
       "address": "0x6de037ef9ad2725eb40118bb1702ebb27e4aeb24",
       "result": {
-        "ok": false,
+        "ok": true,
         "chain": "Ethereum",
         "chainId": "1",
         "address": "0x6De037ef9aD2725EB40118Bb1702EBb27e4Aeb24",
-        "error": {
-          "code": "RPC_ERROR",
-          "message": "All configured EVM RPC endpoints failed.",
-          "detail": "RPC_TIMEOUT"
+        "blockNumber": 26676650,
+        "proxy": {
+          "proxy": "0x6De037ef9aD2725EB40118Bb1702EBb27e4Aeb24",
+          "implementation": "0x1a1fdf27c5e6784d1cEbF256A8A5Cc0877e73Af0",
+          "address": "0x1a1fdf27c5e6784d1cEbF256A8A5Cc0877e73Af0",
+          "kind": "legacy",
+          "depth": 0,
+          "next": {
+            "address": "0x1a1fdf27c5e6784d1cEbF256A8A5Cc0877e73Af0",
+            "kind": "direct",
+            "depth": 1
+          }
+        },
+        "verification": {
+          "verified": true,
+          "status": "verified",
+          "provider": "Sourcify V2",
+          "match": "match"
+        },
+        "findings": [
+          {
+            "id": "source-verification",
+            "label": "Verified source",
+            "status": "verified",
+            "certainty": "definitive",
+            "reason": "A source provider reports a verified match; this is not an audit.",
+            "evidence": {}
+          },
+          {
+            "id": "owner-power",
+            "label": "Possible owner/admin surface",
+            "status": "flagged",
+            "certainty": "heuristic",
+            "reason": "A known owner/admin selector is present in bytecode; selector presence does not prove the function is enabled or who can call it.",
+            "evidence": {
+              "selector": "8da5cb5b"
+            }
+          },
+          {
+            "id": "owner-mint",
+            "label": "Possible mint surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known mint selector was detected; custom mint logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "blacklist",
+            "label": "Possible blacklist/blocklist surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known blacklist selector was detected; custom restrictions may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "pausable",
+            "label": "Possible pause surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No common pause selector was detected; custom pause logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "upgradeable",
+            "label": "Upgradeable proxy or selector",
+            "status": "flagged",
+            "certainty": "definitive",
+            "reason": "A proxy implementation was resolved; implementation and admin controls require review.",
+            "evidence": {
+              "proxy": true
+            }
+          },
+          {
+            "id": "owner-fee",
+            "label": "Possible fee setter surface",
+            "status": "not_detected",
+            "certainty": "heuristic",
+            "reason": "No known fee setter was detected; custom fee logic may still exist.",
+            "evidence": {}
+          },
+          {
+            "id": "ownership",
+            "label": "Ownership status",
+            "status": "flagged",
+            "certainty": "definitive",
+            "reason": "owner() returned a nonzero address; active ownership requires review.",
+            "evidence": {
+              "status": "active",
+              "owner": "0xDE68d53200577005CB716Aaff0523b11a62084e8"
+            }
+          }
+        ],
+        "securityStatus": "review_required",
+        "isMalicious": false,
+        "summary": {
+          "riskLevel": "elevated",
+          "pass": false,
+          "passReason": "heuristic_flags_detected",
+          "reason": "3 heuristic finding(s) require review; these are not maliciousness verdicts.",
+          "decision": "review_required",
+          "headline": "Needs a manual review. Signals seen: Possible owner/admin surface, Upgradeable proxy or selector, Ownership status.",
+          "nextStep": "Check who controls these powers and what limits apply."
         }
-      }
+      },
+      "elapsedMs": 9579
     }
   ]
 }
