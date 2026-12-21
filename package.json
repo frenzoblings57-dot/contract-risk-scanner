@@ -1,16 +1,17 @@
 {
   "name": "contract-risk-scanner",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
-  "description": "Pocket Network REST backend for verified smart-contract risk scanning",
+  "description": "Read-only pre-trade token screening with Ethereum Uniswap V2 fork simulation",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test --test-concurrency=1",
-    "check": "node --check src/server.js && node --check src/scanner.js"
+    "check": "node --check src/server.js && node --check src/scanner.js && node --check src/pretrade.js"
   },
   "dependencies": {
+    "@foundry-rs/anvil": "1.7.1",
     "ethers": "^6.13.5"
   }
 }

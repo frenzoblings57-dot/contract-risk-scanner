@@ -1,43 +1,24 @@
 # Pocket service checklist
 
-This repository contains the implementation package for the proposed Pocket service `contract-risk-scanner`. It does not register, stake, or deploy the service. Those actions belong to the operator and require live Pocket network state, funded wallets, and a persistent host.
+This repository contains a proposed Pocket service package for `contract-risk-scanner`; it does not register, stake, deploy, or activate a service. No wallet, key, or deployment credential is required for local validation.
 
 ## Service metadata
 
 - Service ID: `contract-risk-scanner`
+- Release: `1.5.0`
 - Card: [`service-card.json`](./service-card.json)
 - OpenAPI: [`openapi.json`](./openapi.json)
 - Backend port: `8080`
-- REST operations: `GET /health`, `GET /v1/health`, `GET /v1/version`, `POST /v1/scan`
+- REST routes: `GET /health`, `GET /v1/health`, `GET /v1/health/scan-probe`, `GET /v1/version`, `GET /openapi.json`, `POST /v1/scan`, and `POST /v1/pretrade`
 
-## Registration sequence
+## Service scope
 
-Before registration, use Pocket’s current official tooling to check whether the service ID is available, validate the card, and read the live MainNet service-registration parameters. Register the service from the service-owner wallet using the current `pocketd` command and live gas settings. Do not copy prices, gas, minimum stake, or network heights from this repository.
+`POST /v1/scan` performs read-only contract or program screening using configured upstream RPCs and source-verification providers. `POST /v1/pretrade` performs a fresh scan and supports a local Ethereum mainnet Uniswap V2 WETH-pair simulation only. It loads state using upstream RPC reads, then performs buy/approve/sell calls on a disposable, loopback-bound Anvil fork at the scan block. Those simulated calls are not broadcast. Unsupported chains, venues, missing pairs or blocks, and simulator errors are inconclusive; no route declares an address safe.
 
-The service card is descriptive metadata. It is not proof of registration and does not contain a transaction hash.
+The backend should run on a persistent host with adequate RPC access and the bundled Anvil runtime. The RelayMiner backend URL must be reachable from the RelayMiner itself; a Docker service name is valid only when both containers share a Docker network. Otherwise configure a host-reachable address and port. Keep RelayMiner health and metrics endpoints private.
 
-## Supplier sequence
+## Validation and operational boundary
 
-Build the image and run it on a persistent host:
+Run `npm run check` and `npm test` for local validation. The repository test suite uses deterministic fakes for contract and RPC behavior; it does not prove Pocket registration, Supplier activation, RelayMiner routing, or chain-level service claims. No live Pocket action is part of this release work.
 
-```bash
-docker build -t contract-risk-scanner:1.4.1 .
-docker run -d --name contract-risk-scanner \
-  --restart unless-stopped \
-  -p 127.0.0.1:8080:8080 \
-  contract-risk-scanner:1.4.1
-```
-
-Configure Pocket’s HA RelayMiner with the REST backend example in [`relayminer-service.example.yaml`](./relayminer-service.example.yaml). Put TLS and the public endpoint in front of the RelayMiner, not in this application container. Keep RelayMiner health and metrics ports private.
-
-Stake or update a Supplier for `contract-risk-scanner` using the operator’s own wallet, wait for the service activation boundary, and confirm the Supplier state from the chain before relay testing.
-
-## Relay proof sequence
-
-Use a funded Pocket Application for the service and send a real `POST /v1/scan` request through the approved Pocket relay path. Record the successful response, session details, claim transaction, and Explorer URL. A direct request to the backend proves only that the application works; it does not prove Pocket routing.
-
-The owner/operator key, Application key, server credentials, and on-chain transaction hashes must never be committed to this repository.
-
-## Local proof
-
-Run `npm run check` and `npm test`. The checked-in `live-scan-base-usdc.json` is a backend-level scan artifact. `PROOF.md` explains exactly what it proves and what it does not prove. It is not a MainNet registration or Pocket relay claim.
+Never commit service-owner or Application keys, mnemonics, RPC credentials, deployment secrets, or transaction-signing material. Any future registration, Supplier, deployment, or relay-verification action must be separately authorized and performed by the operator; none is performed here.

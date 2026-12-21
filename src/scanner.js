@@ -1,19 +1,27 @@
 import { JsonRpcProvider, getAddress, id as selectorHash } from 'ethers';
 
+function rpcUrls(envName, defaults) {
+  const configured = process.env[envName];
+  const fallbackEnv = process.env[`${envName}_FALLBACKS`];
+  const parse = (value) => (value || '').split(',').map(url => url.trim()).filter(Boolean);
+  const primary = configured ? parse(configured) : defaults;
+  return [...new Set([...primary, ...parse(fallbackEnv)])];
+}
+
 const EVM_CHAINS = {
-  '1': { name: 'Ethereum', rpc: () => process.env.RPC_ETHEREUM || 'https://ethereum-rpc.publicnode.com', blockscout: 'https://eth.blockscout.com' },
-  '56': { name: 'BNB Smart Chain', rpc: () => process.env.RPC_BSC || 'https://bsc-rpc.publicnode.com', blockscout: null },
-  '8453': { name: 'Base', rpc: () => process.env.RPC_BASE || 'https://base-rpc.publicnode.com', blockscout: 'https://base.blockscout.com' },
-  '42161': { name: 'Arbitrum One', rpc: () => process.env.RPC_ARBITRUM || 'https://arbitrum-one-rpc.publicnode.com', blockscout: 'https://arbitrum.blockscout.com' },
-  '137': { name: 'Polygon', rpc: () => process.env.RPC_POLYGON || 'https://polygon-bor-rpc.publicnode.com', blockscout: 'https://polygon.blockscout.com' },
-  '10': { name: 'OP Mainnet', rpc: () => process.env.RPC_OPTIMISM || 'https://optimism-rpc.publicnode.com', blockscout: 'https://optimism.blockscout.com' },
-  '43114': { name: 'Avalanche C-Chain', rpc: () => process.env.RPC_AVALANCHE || 'https://avalanche-c-chain-rpc.publicnode.com', blockscout: null },
-  '59144': { name: 'Linea', rpc: () => process.env.RPC_LINEA || 'https://linea-rpc.publicnode.com', blockscout: 'https://linea.blockscout.com' },
-  '534352': { name: 'Scroll', rpc: () => process.env.RPC_SCROLL || 'https://scroll-rpc.publicnode.com', blockscout: 'https://scroll.blockscout.com' },
-  '324': { name: 'zkSync Era', rpc: () => process.env.RPC_ZKSYNC || 'https://mainnet.era.zksync.io', blockscout: 'https://zksync.blockscout.com' },
-  '4663': { name: 'Robinhood Chain', rpc: () => process.env.RPC_ROBINHOOD || 'https://rpc.mainnet.chain.robinhood.com', blockscout: 'https://robinhoodchain.blockscout.com' }
+  '1': { name: 'Ethereum', rpc: () => rpcUrls('RPC_ETHEREUM', ['https://ethereum-rpc.publicnode.com', 'https://cloudflare-eth.com', 'https://1rpc.io/eth']), blockscout: 'https://eth.blockscout.com' },
+  '56': { name: 'BNB Smart Chain', rpc: () => rpcUrls('RPC_BSC', ['https://bsc-rpc.publicnode.com']), blockscout: null },
+  '8453': { name: 'Base', rpc: () => rpcUrls('RPC_BASE', ['https://base-rpc.publicnode.com']), blockscout: 'https://base.blockscout.com' },
+  '42161': { name: 'Arbitrum One', rpc: () => rpcUrls('RPC_ARBITRUM', ['https://arbitrum-one-rpc.publicnode.com']), blockscout: 'https://arbitrum.blockscout.com' },
+  '137': { name: 'Polygon', rpc: () => rpcUrls('RPC_POLYGON', ['https://polygon-bor-rpc.publicnode.com']), blockscout: 'https://polygon.blockscout.com' },
+  '10': { name: 'OP Mainnet', rpc: () => rpcUrls('RPC_OPTIMISM', ['https://optimism-rpc.publicnode.com']), blockscout: 'https://optimism.blockscout.com' },
+  '43114': { name: 'Avalanche C-Chain', rpc: () => rpcUrls('RPC_AVALANCHE', ['https://avalanche-c-chain-rpc.publicnode.com']), blockscout: null },
+  '59144': { name: 'Linea', rpc: () => rpcUrls('RPC_LINEA', ['https://linea-rpc.publicnode.com']), blockscout: 'https://linea.blockscout.com' },
+  '534352': { name: 'Scroll', rpc: () => rpcUrls('RPC_SCROLL', ['https://scroll-rpc.publicnode.com']), blockscout: 'https://scroll.blockscout.com' },
+  '324': { name: 'zkSync Era', rpc: () => rpcUrls('RPC_ZKSYNC', ['https://mainnet.era.zksync.io']), blockscout: 'https://zksync.blockscout.com' },
+  '4663': { name: 'Robinhood Chain', rpc: () => rpcUrls('RPC_ROBINHOOD', ['https://rpc.mainnet.chain.robinhood.com']), blockscout: 'https://robinhoodchain.blockscout.com' }
 };
-const SOLANA = { id: 'solana-mainnet', name: 'Solana', rpc: () => process.env.RPC_SOLANA || 'https://api.mainnet-beta.solana.com' };
+const SOLANA = { id: 'solana-mainnet', name: 'Solana', rpc: () => rpcUrls('RPC_SOLANA', ['https://api.mainnet-beta.solana.com']) };
 const SUPPORTED_CHAINS = [...Object.keys(EVM_CHAINS), SOLANA.id];
 const EIP1967_IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const EIP1967_BEACON_SLOT = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50';
@@ -23,11 +31,16 @@ const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxEb';
 const TOKEN_2022_PERMANENT_DELEGATE = 12;
 const MAX_SCAN_MS = 8000;
+const MAX_RPC_ATTEMPT_MS = 2200;
 const MAX_CONCURRENT_SCANS = 4;
+const SCAN_CACHE_TTL_MS = 45_000;
+const MAX_SCAN_CACHE_ENTRIES = 500;
 let activeScans = 0;
 const waiters = [];
 let providerFactory = (rpc, chainId) => new JsonRpcProvider(rpc, Number(chainId), { staticNetwork: true });
 let fetchImpl = globalThis.fetch;
+let now = () => Date.now();
+const scanCache = new Map();
 
 const SELECTORS = {
   owner: ['8da5cb5b', 'f2fde38b'],
@@ -45,15 +58,33 @@ const SELECTORS = {
 };
 
 function finding(id, label, status, certainty, reason, evidence = {}) { return { id, label, status, certainty, reason, evidence }; }
-function withTimeout(promise, ms = MAX_SCAN_MS) {
-  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('scan_timeout'), { code: 'SCAN_TIMEOUT' })), ms))]);
+function withTimeout(promise, ms = MAX_SCAN_MS, code = 'SCAN_TIMEOUT') {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error(code.toLowerCase()), { code })), ms); })]).finally(() => clearTimeout(timer));
+}
+function cacheKey(chainId, address) {
+  const chain = chainId === 'solana' ? SOLANA.id : String(chainId ?? '');
+  const target = chain === SOLANA.id ? String(address ?? '') : String(address ?? '').toLowerCase();
+  return `${chain}:${target}`;
+}
+function cachedResult(key) {
+  const entry = scanCache.get(key);
+  if (!entry) return null;
+  if (now() - entry.savedAt >= SCAN_CACHE_TTL_MS) { scanCache.delete(key); return null; }
+  return entry.result;
+}
+function storeCachedResult(key, result) {
+  if (result?.ok !== true || ['RPC_ERROR', 'SCAN_TIMEOUT'].includes(result.error?.code)) return;
+  if (scanCache.size >= MAX_SCAN_CACHE_ENTRIES) scanCache.delete(scanCache.keys().next().value);
+  scanCache.set(key, { savedAt: now(), result });
 }
 async function acquireScanSlot() { if (activeScans < MAX_CONCURRENT_SCANS) { activeScans += 1; return; } await new Promise(resolve => waiters.push(resolve)); activeScans += 1; }
 function releaseScanSlot() { activeScans -= 1; const next = waiters.shift(); if (next) next(); }
 async function boundedScan(fn) {
   await acquireScanSlot();
-  try { return await withTimeout(fn()); }
-  catch (error) { return { ok: false, error: { code: error?.code === 'SCAN_TIMEOUT' ? 'SCAN_TIMEOUT' : 'INTERNAL_ERROR', message: error?.code === 'SCAN_TIMEOUT' ? 'Scan exceeded the maximum time limit.' : 'The scan could not be completed.' } }; }
+  let timedOut = false;
+  try { return await withTimeout(fn(() => timedOut)); }
+  catch (error) { if (error?.code === 'SCAN_TIMEOUT') timedOut = true; return { ok: false, error: { code: error?.code === 'SCAN_TIMEOUT' ? 'SCAN_TIMEOUT' : 'INTERNAL_ERROR', message: error?.code === 'SCAN_TIMEOUT' ? 'Scan exceeded the maximum time limit.' : 'The scan could not be completed.' } }; }
   finally { releaseScanSlot(); }
 }
 
@@ -163,25 +194,31 @@ async function getVerifiedSource(chainId, address, chain) {
   return { source: null, attempts };
 }
 
-function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourceResult, proxy }) {
-  if (!sourceResult?.source) {
-    const findings = [finding('source-verification', 'Verified source', 'unknown', 'definitive', 'Source verification is unavailable, so source-level conclusions are withheld.')];
-    if (proxy.kind !== 'direct') findings.push(finding('upgradeable', 'Upgradeable proxy', 'flagged', 'definitive', 'Proxy implementation was resolved; proxy upgrade/admin controls require review.', { proxy: true }));
-    return { ok: true, chain: chain.name, chainId, address: checksummed, blockNumber, proxy, verification: { verified: false, status: 'not_verified', message: 'No verified source was confirmed by the configured providers; this result is not a pass.', providerAttempts: sourceResult?.attempts || [] }, findings, securityStatus: 'unknown', isMalicious: false, summary: { riskLevel: 'unknown', pass: false, passReason: 'verification_unavailable', reason: 'Unverified contracts never receive a pass.' } };
-  }
+function ownershipFinding(status) {
+  if (status?.kind === 'active') return finding('ownership', 'Ownership status', 'flagged', 'definitive', 'owner() returned a nonzero address; active ownership requires review.', { status: 'active', owner: status.owner });
+  if (status?.kind === 'renounced') return finding('ownership', 'Ownership status', 'not_detected', 'definitive', 'owner() returned the zero address; ownership is renounced.', { status: 'renounced', owner: status.owner });
+  if (status?.kind === 'unknown') return finding('ownership', 'Ownership status', 'unknown', 'definitive', 'The owner() getter was present but its current value could not be read reliably.');
+  return finding('ownership', 'Ownership status', 'not_detected', 'heuristic', 'No owner() getter selector was detected; ownership status cannot be inferred.');
+}
+
+function scanEvmBytecode({ chainId, chain, checksummed, code, blockNumber, sourceResult, proxy, ownership }) {
   const matches = Object.fromEntries(Object.entries(SELECTORS).map(([key, selectors]) => [key, findSelector(code, selectors)]));
+  const ownershipSignal = ownershipFinding(ownership);
   const proxyResolved = proxy.kind !== 'direct';
+  const sourceVerified = Boolean(sourceResult?.source);
   const findings = [
-    finding('owner-power', 'Owner powers', matches.owner ? 'flagged' : 'not_detected', 'heuristic', matches.owner ? 'Bytecode contains a known owner/admin getter selector; inspect access control.' : 'No common owner/admin getter selector was detected.', { selector: matches.owner }),
-    finding('owner-mint', 'Owner mint', matches.mint ? 'flagged' : 'not_detected', 'heuristic', matches.mint ? 'Bytecode contains a known mint-related selector; confirm caller restrictions.' : 'No known mint selector was detected.', { selector: matches.mint }),
-    finding('blacklist', 'Blacklist/blocklist', matches.blacklist ? 'flagged' : 'not_detected', 'heuristic', matches.blacklist ? 'Bytecode contains a known blacklist selector.' : 'No known blacklist selector was detected.', { selector: matches.blacklist }),
-    finding('pausable', 'Pausable', matches.pause ? 'flagged' : 'not_detected', 'heuristic', matches.pause ? 'Bytecode contains pause/unpause selectors.' : 'No common pause/unpause selector was detected.', { selector: matches.pause }),
-    finding('upgradeable', 'Upgradeable proxy', proxyResolved || matches.upgrade ? 'flagged' : 'not_detected', 'definitive', proxyResolved ? 'Proxy implementation was resolved; proxy upgrade/admin controls require review.' : matches.upgrade ? 'Bytecode contains a known upgrade selector.' : 'No proxy or known upgrade selector was detected.', { selector: matches.upgrade, proxy: proxyResolved }),
-    finding('owner-fee', 'Owner-changeable fees', matches.fee ? 'flagged' : 'not_detected', 'heuristic', matches.fee ? 'Bytecode contains a known fee setter selector; inspect bounds and authorization.' : 'No known fee setter selector was detected.', { selector: matches.fee }),
-    finding('ownership', 'Ownership renounced', matches.owner ? 'unknown' : 'not_detected', 'heuristic', matches.owner ? 'Ownership cannot be classified from selector presence alone.' : 'No owner getter was detected; renouncement cannot be proven.')
+    finding('source-verification', 'Verified source', sourceVerified ? 'verified' : 'unknown', 'definitive', sourceVerified ? 'A source provider reports a verified match; this is not an audit.' : 'Verified source was not confirmed; conclusions based on source code are unavailable.'),
+    finding('owner-power', 'Possible owner/admin surface', matches.owner ? 'flagged' : 'not_detected', 'heuristic', matches.owner ? 'A known owner/admin selector is present in bytecode; selector presence does not prove the function is enabled or who can call it.' : 'No common owner/admin selector was detected; custom access controls may still exist.', { selector: matches.owner }),
+    finding('owner-mint', 'Possible mint surface', matches.mint ? 'flagged' : 'not_detected', 'heuristic', matches.mint ? 'A known mint-related selector is present in bytecode; selector presence does not prove unrestricted minting or caller permissions.' : 'No known mint selector was detected; custom mint logic may still exist.', { selector: matches.mint }),
+    finding('blacklist', 'Possible blacklist/blocklist surface', matches.blacklist ? 'flagged' : 'not_detected', 'heuristic', matches.blacklist ? 'A known blacklist selector is present in bytecode; this does not establish that a tested trader is blocked.' : 'No known blacklist selector was detected; custom restrictions may still exist.', { selector: matches.blacklist }),
+    finding('pausable', 'Possible pause surface', matches.pause ? 'flagged' : 'not_detected', 'heuristic', matches.pause ? 'Known pause/unpause selectors are present; this does not establish current pause state or caller permissions.' : 'No common pause selector was detected; custom pause logic may still exist.', { selector: matches.pause }),
+    finding('upgradeable', 'Upgradeable proxy or selector', proxyResolved || matches.upgrade ? 'flagged' : 'not_detected', proxyResolved ? 'definitive' : 'heuristic', proxyResolved ? 'A proxy implementation was resolved; implementation and admin controls require review.' : matches.upgrade ? 'A known upgrade selector is present; selector presence alone does not prove upgradeability.' : 'No recognized proxy or upgrade selector was detected.', { selector: matches.upgrade, proxy: proxyResolved }),
+    finding('owner-fee', 'Possible fee setter surface', matches.fee ? 'flagged' : 'not_detected', 'heuristic', matches.fee ? 'A known fee-setter selector is present; actual fee limits and caller permissions were not established by selector matching.' : 'No known fee setter was detected; custom fee logic may still exist.', { selector: matches.fee }),
+    ownershipSignal
   ];
   const flagged = findings.filter(item => item.status === 'flagged').length;
-  return { ok: true, chain: chain.name, chainId, address: checksummed, blockNumber, proxy, verification: { verified: true, status: 'verified', provider: sourceResult.provider, match: sourceResult.match }, findings, securityStatus: flagged ? 'review_required' : 'no_known_flags', isMalicious: false, summary: { riskLevel: flagged ? 'elevated' : 'no_known_flags', pass: !flagged, passReason: flagged ? 'heuristic_flags_detected' : 'no_known_flags', reason: flagged ? `${flagged} finding(s) require review.` : 'No known flags were detected; this is not a safety guarantee.' } };
+  if (!sourceVerified) return { ok: true, chain: chain.name, chainId, address: checksummed, blockNumber, proxy, verification: { verified: false, status: 'not_verified', message: 'No verified source was confirmed; bytecode selector signals are heuristic only.', providerAttempts: sourceResult?.attempts || [] }, findings, securityStatus: 'unknown', isMalicious: false, summary: { riskLevel: 'unknown', pass: false, passReason: 'verification_unavailable', reason: flagged ? `${flagged} bytecode signal(s) were observed, but source verification is unavailable; this is inconclusive.` : 'Verified source is unavailable and no known selector was detected; this is inconclusive.' } };
+  return { ok: true, chain: chain.name, chainId, address: checksummed, blockNumber, proxy, verification: { verified: true, status: 'verified', provider: sourceResult.provider, match: sourceResult.match }, findings, securityStatus: flagged ? 'review_required' : 'no_known_flags', isMalicious: false, summary: { riskLevel: flagged ? 'elevated' : 'no_known_flags', pass: !flagged, passReason: flagged ? 'heuristic_flags_detected' : 'no_known_flags', reason: flagged ? `${flagged} heuristic finding(s) require review; these are not maliciousness verdicts.` : 'No known flags were detected; this is not a safety guarantee.' } };
 }
 
 function validSolanaAddress(address) { return typeof address === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address); }
@@ -196,10 +233,20 @@ function parseToken2022Extensions(rawData) {
 }
 async function scanSolana(address) {
   if (!validSolanaAddress(address)) return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'Solana address must be a valid base58 public key.' } };
-  const rpc = SOLANA.rpc();
-  const post = (payload) => fetchImpl(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(2500) }).then(response => response.json());
-  const [accountResponse, slotResponse] = await Promise.all([post({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding: 'base64', commitment: 'confirmed' }] }), post({ jsonrpc: '2.0', id: 2, method: 'getSlot', params: [{ commitment: 'confirmed' }] })]);
-  if (accountResponse.error) return { ok: false, error: { code: 'RPC_ERROR', message: accountResponse.error.message || 'Solana RPC returned an error.' } };
+  let accountResponse; let slotResponse; let lastRpcError;
+  for (const rpc of SOLANA.rpc()) {
+    try {
+      const post = async (payload) => {
+        const response = await fetchImpl(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(MAX_RPC_ATTEMPT_MS) });
+        const body = await response.json();
+        if (!response.ok || body.error) throw Object.assign(new Error(body.error?.message || `Solana RPC HTTP ${response.status}`), { code: 'RPC_ERROR' });
+        return body;
+      };
+      [accountResponse, slotResponse] = await withTimeout(Promise.all([post({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding: 'base64', commitment: 'confirmed' }] }), post({ jsonrpc: '2.0', id: 2, method: 'getSlot', params: [{ commitment: 'confirmed' }] })]), MAX_RPC_ATTEMPT_MS, 'RPC_TIMEOUT');
+      break;
+    } catch (error) { lastRpcError = error; accountResponse = null; slotResponse = null; }
+  }
+  if (!accountResponse) return { ok: false, error: { code: 'RPC_ERROR', message: 'All configured Solana RPC endpoints failed.', detail: lastRpcError?.code || lastRpcError?.message || 'rpc_request_failed' } };
   const account = accountResponse.result?.value;
   if (!account) return { ok: false, error: { code: 'ACCOUNT_NOT_FOUND', message: 'No Solana account exists at this address.' }, chain: SOLANA.name, chainId: SOLANA.id, address, slot: slotResponse.result };
   const executable = Boolean(account.executable);
@@ -225,24 +272,60 @@ async function scanSolana(address) {
   return { ok: true, chain: SOLANA.name, chainId: SOLANA.id, address, slot: slotResponse.result, account: { owner: account.owner, executable, accountType: executable ? 'program' : looksLikeTokenAccount ? 'token_account' : isSplMint ? 'mint' : 'data', lamports: account.lamports, dataEncoding: 'base64' }, verification: isSplMint ? { verified: null, status: 'not_applicable', message: 'Verified builds apply to executable programs, not token mint accounts.' } : { verified: false, status: 'not_verified', message: 'Executable Solana programs require verified-build/source evidence.' }, findings, token, securityStatus: isSplMint ? (authorityRisk ? 'review_required' : 'no_known_authority_flags') : 'unknown', isMalicious: false, summary: { riskLevel: isSplMint ? (authorityRisk ? 'high' : 'no_known_flags') : 'unknown', pass: isSplMint ? !authorityRisk : false, passReason: isSplMint ? (authorityRisk ? 'token_authority_or_extension' : 'no_known_flags') : 'verification_unavailable', reason: isSplMint ? (authorityRisk ? 'Token authority or high-risk extension requires review.' : 'No active mint/freeze authority or Permanent Delegate was detected; this is not a safety guarantee.') : 'Executable programs require verified-build/source evidence.' } };
 }
 
+async function getOwnershipStatus(provider, target, hasOwnerGetter) {
+  if (!hasOwnerGetter) return null;
+  const returned = await provider.call({ to: target, data: '0x8da5cb5b' });
+  if (typeof returned !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(returned)) return { kind: 'unknown' };
+  const owner = getAddress(`0x${returned.slice(-40).toLowerCase()}`);
+  return /^0x0{40}$/i.test(owner) ? { kind: 'renounced', owner } : { kind: 'active', owner };
+}
+
 async function scanContractInternal({ chainId, address }) {
   const normalizedChain = typeof chainId === 'string' ? chainId : '';
   if (normalizedChain === SOLANA.id || normalizedChain === 'solana') return scanSolana(address);
   const chain = EVM_CHAINS[normalizedChain];
   if (!chain) return { ok: false, error: { code: 'UNSUPPORTED_CHAIN', message: `Supported chains: ${SUPPORTED_CHAINS.join(', ')}.` } };
   let checksummed; try { checksummed = getAddress(address); } catch { return { ok: false, error: { code: 'INVALID_ADDRESS', message: 'contractAddress must be a valid EVM address.' } }; }
-  const provider = providerFactory(chain.rpc(), normalizedChain);
-  let proxy; let blockNumber;
-  try { proxy = await resolveProxy(provider, checksummed); blockNumber = await provider.getBlockNumber(); } catch (error) { return { ok: false, chain: chain.name, chainId: normalizedChain, address: checksummed, error: { code: error?.code === 'SCAN_TIMEOUT' ? 'SCAN_TIMEOUT' : 'RPC_ERROR', message: error?.code === 'SCAN_TIMEOUT' ? 'Scan exceeded the maximum time limit.' : 'RPC endpoint failed while resolving the contract.', detail: error?.code || error?.message || 'rpc_request_failed' } }; }
-  if (proxy.kind === 'resolution_failed' || proxy.kind === 'unresolved_beacon' || proxy.kind === 'max_depth_or_cycle') return { ok: true, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber, proxy, securityStatus: 'unknown', isMalicious: false, verification: { verified: false, status: 'unknown', providerAttempts: [], message: 'Proxy resolution failed or was incomplete; no approval is issued.' }, findings: [finding('proxy-resolution', 'Proxy implementation', 'unknown', 'definitive', 'A required storage or implementation read failed, so the contract is not treated as direct.', { proxy })], summary: { riskLevel: 'unknown', pass: false, passReason: 'proxy_unresolved', reason: 'Proxy resolution is required before analysis.' } };
-  const analysisAddress = proxy.address;
-  let code; let source;
-  try { [code, source] = await Promise.all([provider.getCode(analysisAddress), getVerifiedSource(normalizedChain, analysisAddress, chain)]); } catch (error) { return { ok: false, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber, proxy, error: { code: error?.code === 'SCAN_TIMEOUT' ? 'SCAN_TIMEOUT' : 'RPC_ERROR', message: error?.code === 'SCAN_TIMEOUT' ? 'Scan exceeded the maximum time limit.' : 'RPC endpoint failed while reading contract bytecode.', detail: error?.code || error?.message || 'rpc_request_failed' } }; }
-  if (code === '0x') return { ok: false, error: { code: 'NO_CONTRACT', message: 'No deployed contract bytecode exists at this address.' }, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber };
-  return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code, blockNumber, proxy, sourceResult: source });
+
+  let lastRpcError;
+  for (const rpc of chain.rpc()) {
+    try {
+      const provider = providerFactory(rpc, normalizedChain);
+      const data = await withTimeout((async () => {
+        const proxy = await resolveProxy(provider, checksummed);
+        if (proxy.kind === 'resolution_failed') throw Object.assign(new Error('proxy storage request failed'), { code: 'RPC_ERROR' });
+        const blockNumber = await provider.getBlockNumber();
+        if (proxy.kind === 'unresolved_beacon' || proxy.kind === 'max_depth_or_cycle') return { proxy, blockNumber };
+        const code = await provider.getCode(proxy.address);
+        if (code === '0x') return { proxy, blockNumber, code };
+        const hasOwnerGetter = extractPushedSelectors(code).has('8da5cb5b');
+        const ownership = await getOwnershipStatus(provider, checksummed, hasOwnerGetter);
+        return { proxy, blockNumber, code, ownership };
+      })(), MAX_RPC_ATTEMPT_MS, 'RPC_TIMEOUT');
+
+      if (data.proxy.kind === 'unresolved_beacon' || data.proxy.kind === 'max_depth_or_cycle') return { ok: true, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber: data.blockNumber, proxy: data.proxy, securityStatus: 'unknown', isMalicious: false, verification: { verified: false, status: 'unknown', providerAttempts: [], message: 'Proxy resolution was incomplete; no approval is issued.' }, findings: [finding('proxy-resolution', 'Proxy implementation', 'unknown', 'definitive', 'Proxy resolution is incomplete, so the target is not treated as a direct contract.', { proxy: data.proxy })], summary: { riskLevel: 'unknown', pass: false, passReason: 'proxy_unresolved', reason: 'Proxy resolution is required before analysis.' } };
+      if (data.code === '0x') return { ok: false, error: { code: 'NO_CONTRACT', message: 'No deployed contract bytecode exists at this address.' }, chain: chain.name, chainId: normalizedChain, address: checksummed, blockNumber: data.blockNumber };
+      const source = await getVerifiedSource(normalizedChain, data.proxy.address, chain);
+      return scanEvmBytecode({ chainId: normalizedChain, chain, checksummed, code: data.code, blockNumber: data.blockNumber, proxy: data.proxy, sourceResult: source, ownership: data.ownership });
+    } catch (error) { lastRpcError = error; }
+  }
+  const timedOut = lastRpcError?.code === 'SCAN_TIMEOUT';
+  return { ok: false, chain: chain.name, chainId: normalizedChain, address: checksummed, error: { code: 'RPC_ERROR', message: 'All configured EVM RPC endpoints failed.', detail: lastRpcError?.code || lastRpcError?.message || (timedOut ? 'scan_timeout' : 'rpc_request_failed') } };
 }
 
 export function supportedChains() { return SUPPORTED_CHAINS.map(id => id === SOLANA.id ? { chainId: id, name: SOLANA.name, family: 'solana' } : { chainId: id, name: EVM_CHAINS[id].name, family: 'evm' }); }
-export function scanContract(args) { return boundedScan(async () => { const result = await scanContractInternal(args); if (result.summary) result.summary.decision = result.summary.pass ? 'no_known_flags_found' : result.summary.passReason === 'verification_unavailable' || result.summary.passReason === 'proxy_unresolved' ? 'unknown' : 'review_required'; return result; }); }
-export function __setTestAdapters({ provider, fetch } = {}) { if (provider) providerFactory = provider; if (fetch) fetchImpl = fetch; }
-export function __resetTestAdapters() { providerFactory = (rpc, chainId) => new JsonRpcProvider(rpc, Number(chainId), { staticNetwork: true }); fetchImpl = globalThis.fetch; }
+export function rpcEndpointsForChain(chainId) { return EVM_CHAINS[String(chainId)]?.rpc() || []; }
+export function scanContract(args) {
+  const key = cacheKey(args?.chainId, args?.address ?? args?.contractAddress ?? args?.programAddress);
+  const cached = cachedResult(key);
+  if (cached && args?.fresh !== true) return Promise.resolve(cached);
+  return boundedScan(async (hasTimedOut) => {
+    const result = await scanContractInternal(args || {});
+    if (result.summary) result.summary.decision = result.summary.pass ? 'no_known_flags_found' : result.summary.passReason === 'verification_unavailable' || result.summary.passReason === 'proxy_unresolved' ? 'unknown' : 'review_required';
+    if (!hasTimedOut()) storeCachedResult(key, result);
+    return result;
+  });
+}
+export function __setTestAdapters({ provider, fetch, clock } = {}) { if (provider) providerFactory = provider; if (fetch) fetchImpl = fetch; if (clock) now = clock; }
+export function __clearScanCache() { scanCache.clear(); }
+export function __resetTestAdapters() { providerFactory = (rpc, chainId) => new JsonRpcProvider(rpc, Number(chainId), { staticNetwork: true }); fetchImpl = globalThis.fetch; now = () => Date.now(); scanCache.clear(); }

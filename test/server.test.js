@@ -1,6 +1,8 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanContract, __setTestAdapters, __resetTestAdapters } from '../src/scanner.js';
+import { __setPretradeTestAdapters, __resetPretradeTestAdapters } from '../src/pretrade.js';
+import { server } from '../src/server.js';
 
 const ZERO = `0x${'00'.repeat(32)}`;
 const IMPLEMENTATION = `0x${'11'.repeat(20)}`;
@@ -38,13 +40,24 @@ function solanaFetch(account) {
   };
 }
 
-test.afterEach(() => __resetTestAdapters());
+test.afterEach(() => { __resetTestAdapters(); __resetPretradeTestAdapters(); });
 
 test('does not turn a missing source result into verified source', async () => {
   __setTestAdapters({ provider: fakeProvider(), fetch: sourceFetch() });
   const result = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000001' });
   assert.equal(result.ok, true);
   assert.equal(result.verification.verified, false);
+  assert.equal(result.summary.pass, false);
+});
+
+test('unverified bytecode still reports selector signals as heuristics and remains unknown', async () => {
+  __setTestAdapters({ provider: fakeProvider({ code: '0x63' + '40c10f19' }), fetch: sourceFetch() });
+  const result = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000006' });
+  const mint = result.findings.find(item => item.id === 'owner-mint');
+  assert.equal(result.verification.verified, false);
+  assert.equal(mint.status, 'flagged');
+  assert.equal(mint.certainty, 'heuristic');
+  assert.equal(result.securityStatus, 'unknown');
   assert.equal(result.summary.pass, false);
 });
 
@@ -74,9 +87,9 @@ test('resolved proxies are always flagged upgradeable and implementation is anal
 test('storage failures never become direct contracts', async () => {
   __setTestAdapters({ provider: fakeProvider({ storageError: true }), fetch: sourceFetch() });
   const result = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000001' });
-  assert.equal(result.summary.pass, false);
-  assert.equal(result.summary.passReason, 'proxy_unresolved');
-  assert.equal(result.proxy.kind, 'resolution_failed');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'RPC_ERROR');
+  assert.equal(result.summary, undefined);
 });
 
 test('Token-2022 permanent delegate is a high-risk finding', async () => {
@@ -103,11 +116,108 @@ test('unsupported and malformed addresses remain client errors', async () => {
   assert.equal((await scanContract({ chainId: '1', address: 'bad' })).error.code, 'INVALID_ADDRESS');
 });
 
-test('scan timeout produces a structured result', async () => {
-  __setTestAdapters({ provider: fakeProvider({ delay: 9000 }), fetch: sourceFetch() });
+test('scan cache reuses successful results and expires after 45 seconds', async () => {
+  let currentTime = 1000; let providerCalls = 0;
+  __setTestAdapters({ provider: () => { providerCalls += 1; return fakeProvider()(); }, fetch: sourceFetch(), clock: () => currentTime });
+  const args = { chainId: '1', address: '0x0000000000000000000000000000000000000001' };
+  const first = await scanContract(args);
+  const second = await scanContract(args);
+  assert.equal(first.ok, true);
+  assert.deepEqual(second, first);
+  assert.equal(providerCalls, 1);
+  currentTime += 45_000;
+  await scanContract(args);
+  assert.equal(providerCalls, 2);
+});
+
+test('RPC errors are not cached and the next configured URL is tried', async () => {
+  const previous = process.env.RPC_ETHEREUM;
+  process.env.RPC_ETHEREUM = 'https://fake.invalid/primary,https://fake.invalid/backup';
+  const calls = [];
+  __setTestAdapters({ provider: (rpc) => { calls.push(rpc); return rpc.endsWith('primary') ? fakeProvider({ storageError: true })() : fakeProvider()(); }, fetch: sourceFetch() });
+  try {
+    const result = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000002' });
+    assert.equal(result.ok, true);
+    assert.deepEqual(calls, ['https://fake.invalid/primary', 'https://fake.invalid/backup']);
+  } finally {
+    if (previous === undefined) delete process.env.RPC_ETHEREUM; else process.env.RPC_ETHEREUM = previous;
+  }
+});
+
+test('failed RPC results are never cached', async () => {
+  const previous = process.env.RPC_ETHEREUM;
+  process.env.RPC_ETHEREUM = 'https://fake.invalid/only';
+  let providerCalls = 0;
+  __setTestAdapters({ provider: () => { providerCalls += 1; return fakeProvider({ storageError: true })(); }, fetch: sourceFetch() });
+  try {
+    const args = { chainId: '1', address: '0x0000000000000000000000000000000000000003' };
+    const first = await scanContract(args);
+    const second = await scanContract(args);
+    assert.equal(first.ok, false);
+    assert.equal(first.error.code, 'RPC_ERROR');
+    assert.equal(second.error.code, 'RPC_ERROR');
+    assert.equal(providerCalls, 2);
+  } finally {
+    if (previous === undefined) delete process.env.RPC_ETHEREUM; else process.env.RPC_ETHEREUM = previous;
+  }
+});
+
+test('ownership finding reports active owner and renounced zero address', async () => {
+  const ownerWord = `0x${'00'.repeat(12)}${'22'.repeat(20)}`;
+  __setTestAdapters({
+    provider: () => ({
+      async getStorage() { return ZERO; },
+      async call({ data, to }) { return data === '0x8da5cb5b' && !to.endsWith('5') ? ownerWord : ZERO; },
+      async getBlockNumber() { return 123; },
+      async getCode() { return '0x638da5cb5b'; }
+    }),
+    fetch: sourceFetch()
+  });
+  const active = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000004' });
+  assert.equal(active.findings.find(item => item.id === 'ownership').evidence.status, 'active');
+  assert.equal(active.findings.find(item => item.id === 'ownership').status, 'flagged');
+  const renounced = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000005' });
+  assert.equal(renounced.findings.find(item => item.id === 'ownership').evidence.status, 'renounced');
+  assert.equal(renounced.findings.find(item => item.id === 'ownership').status, 'not_detected');
+});
+
+test('health scan probe returns the expected 200 JSON without contacting RPC', async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/v1/health/scan-probe`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, validation: 'UNSUPPORTED_CHAIN' });
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test('scan timeout produces a structured result within the global limit', async () => {
+  __setTestAdapters({ provider: fakeProvider(), fetch: async () => new Promise(() => {}) });
   const result = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000001' });
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'SCAN_TIMEOUT');
+});
+
+test('POST /v1/pretrade returns the dedicated evidence-first screening response', async () => {
+  __setPretradeTestAdapters({
+    scan: async () => ({ ok: true, chain: 'Ethereum', chainId: '1', address: '0x0000000000000000000000000000000000000001', blockNumber: 123, findings: [] }),
+    simulate: async ({ blockNumber }) => ({ status: 'sell_succeeded', forkBlockNumber: blockNumber, localFork: true, transactionBroadcast: false })
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/v1/pretrade`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chainId: '1', contractAddress: '0x0000000000000000000000000000000000000001' })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.mode, 'pretrade');
+    assert.equal(body.tradeSimulation.status, 'sell_succeeded');
+    assert.equal(body.assessment.safetyClaim, false);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
 });
 
 after(() => __resetTestAdapters());

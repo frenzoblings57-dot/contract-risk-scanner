@@ -2,7 +2,6 @@
 node_modules
 test
 *.log
-live-scan-base-usdc.json
 PROOF.md
 POCKET.md
 relayminer-service.example.yaml

@@ -1,12 +1,12 @@
-FROM node:22-alpine
+FROM node:22-bookworm-slim
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY openapi.json README.md ./
 COPY src ./src
 ENV NODE_ENV=production PORT=8080
-RUN addgroup -S app && adduser -S -G app app
+RUN groupadd --system app && useradd --system --gid app --create-home app
 USER app
 EXPOSE 8080
-HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 CMD node -e "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "src/server.js"]

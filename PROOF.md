@@ -1,43 +1,38 @@
-# S2-HI-04 proof status
+# v1.5.0 proof status
 
-Release: `v1.4.1`
+Release: `v1.5.0`
+
 Service: `contract-risk-scanner`
 
-## Fixed in v1.4.1
+## Scope and implementation
 
-- Verified-source results are accepted only when a provider explicitly confirms source metadata. A missing-source object can never become `verified: true`.
-- Sourcify uses the current Server V2 contract endpoint.
-- BNB Smart Chain and Avalanche do not use web-page URLs as Blockscout APIs.
-- Every resolved proxy is flagged as upgradeable, and implementation analysis is performed before heuristic checks.
-- Storage or implementation-resolution failures return `unknown`; the scanner never silently treats the target as a direct contract.
-- Proxy resolution supports EIP-1967, beacon, bounded recursive resolution, and legacy `implementation()` proxies.
-- Token-2022 Permanent Delegate extensions are detected and treated as high risk.
-- Solana token accounts are distinguished from mint accounts.
-- Scans have an approximately eight-second time limit and a bounded concurrency queue.
-- Function selectors are extracted from PUSH4 opcodes rather than matched against arbitrary bytecode text. Fee and blacklist selectors were corrected.
-- Invalid JSON, null bodies, and missing chain IDs return HTTP 400 JSON errors.
-- The service card and OpenAPI specification are pinned to release `v1.4.1`.
+This release refocuses the service on evidence-first, read-only pre-trade screening. The contract scanner surfaces bytecode selector heuristics even when source verification is unavailable, and labels them as heuristics rather than proof. `POST /v1/pretrade` requests a fresh scan and, when a reliable Ethereum block is available, tests one narrowly scoped Uniswap V2 WETH-pair buy/approve/sell path on a disposable local Anvil fork fixed to that block.
 
-## Deterministic regression validation
+The simulation currently supports Ethereum mainnet only, defaults to `0.001 ETH`, uses one serialized loopback-bound fork at a time, and has a 20-second watchdog. Upstream RPCs are used to read fork state; swap and approval transactions execute only inside Anvil. The local fork is not connected to a transaction broadcaster. Configured upstream RPC URLs are passed through a local loopback proxy rather than placed in Anvil's command-line arguments.
 
-`npm test`: **9 passed, 0 failed**.
+A sell revert after a successful buy is reported only as a possible sell restriction, not proof of a honeypot or malicious intent. A successful sell is limited to the tested account, amount, block, and route, and is not a safety verdict. Unsupported chains or pairs, unavailable RPC/simulator, missing blocks, failed buys, and timeouts are unsupported or inconclusive. The response makes no safety claim. Honeypot.is and GoPlus APIs are not integrated.
 
-The fake-RPC suite covers:
+Package, lockfile, runtime, OpenAPI, service card, Dockerfile, README, and Pocket notes are aligned to v1.5.0. Docker uses a glibc-based Node image for Anvil compatibility and a Node-native healthcheck. There was no prior changelog file; `CHANGELOG.md` records this release and the v1.4.2 work retained in the repository.
 
-- missing source cannot produce a verified or passing result;
-- explicitly verified source can produce findings;
-- arbitrary bytecode text is not treated as a function selector;
-- resolved proxies are flagged upgradeable;
-- failed storage reads produce an unresolved/unknown result;
-- Token-2022 Permanent Delegate detection;
-- token-account versus mint-account classification;
-- malformed and unsupported requests;
-- scan timeout behavior.
+## Deterministic validation
 
-`npm run check`: passed.
+The checks run after the implementation changes:
 
-## Live validation
+```text
+npm run check
+# passed: server.js, scanner.js, pretrade.js syntax checks
 
-The earlier live matrix found working RPC/scanner behavior across Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, OP Mainnet, Avalanche, Linea, Scroll, zkSync Era, Robinhood Chain, and Solana. The v1.4.1 release must be rechecked against operator-supplied production RPCs before registration because public endpoints can rate-limit or change.
+npm test
+# tests 23
+# pass 23
+# fail 0
+# duration_ms 8862.751879
+```
 
-These backend checks do not prove Pocket registration, Supplier activation, RelayMiner routing, or an on-chain claim. Those require the operator's funded Pocket credentials and persistent host.
+The suite covers pre-trade outcome classification, unsupported-chain and missing-block handling, source-verification fail-closed behavior, heuristic surfacing, proxy resolution, Solana account/token interpretation, request errors, cache reuse and expiry, failure non-caching, RPC fallback, owner status, the no-RPC health probe, scan timeout, and the HTTP pre-trade route. Tests use deterministic adapters; they do not establish live RPC or Pocket deployment behavior.
+
+An optional smoke test used public read-only RPCs to fork Ethereum mainnet at block `26,676,420` and simulated a USDC/WETH Uniswap V2 buy and sell locally. It returned `sell_succeeded` with `transactionBroadcast: false`; this validates only that one route at that block and is not a token-safety conclusion.
+
+Docker image build validation was not available because the Docker CLI is not installed in this environment; the Dockerfile itself was reviewed but not built here.
+
+No registration, staking, deployment, commit, tag, or push was performed. No signing keys were accessed. The previously completed LINK, UNI, WLFI, and RENDER scans were not repeated as part of this refactor. No transaction was broadcast to a public chain.

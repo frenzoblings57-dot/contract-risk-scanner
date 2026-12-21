@@ -1,5 +1,7 @@
 # Merge this service entry into the RelayMiner relayer config.
-# Replace the backend URL with the HTTPS reverse-proxy origin or private backend URL.
+# The backend URL must be reachable from the RelayMiner process/container.
+# Option 1 (shown): use the Docker service name only when both containers share a Docker network.
+# Option 2: use a host address and published port, e.g. http://<host-address>:8080.
 services:
   contract-risk-scanner:
     validation_mode: eager
@@ -11,7 +13,6 @@ services:
         health_check:
           enabled: true
           endpoint: "/v1/health"
-          expected_body: '"ok"'
     health_check:
       enabled: true
       addr: "127.0.0.1:8081"

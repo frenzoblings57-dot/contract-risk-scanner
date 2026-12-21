@@ -1,8 +1,8 @@
 # Contract Risk Scanner
 
-Contract Risk Scanner is a REST service for AI agents and developers who need a fast pre-action check before buying, approving, or integrating with a token contract or on-chain program.
+Contract Risk Scanner is an evidence-first, read-only pre-trade screening service for developers and traders reviewing a token contract before interacting with it. It reports observed indicators and limitations; it never labels a token safe or proves that an address is malicious.
 
-For EVM chains it examines deployed bytecode and available verified-source metadata for common control powers: owner minting, blacklist or blocklist functions, pausing, upgradeability, owner-changeable fees, and ownership status. Verification uses Sourcify Server V2, verified Blockscout APIs, and optional Etherscan API V2 support. For Solana it inspects account existence, owner, executable status, SPL mint authority, freeze authority, slot, and account metadata. The service is deliberately conservative: an unverified contract or program is never presented as safe, and bytecode matches are marked as **heuristic** rather than treated as an audit.
+For EVM chains it examines deployed bytecode and available verified-source metadata for common control powers: owner minting, blacklist or blocklist functions, pausing, upgradeability, owner-changeable fees, and ownership status. Heuristic bytecode signals are still reported when source verification is unavailable. Verification uses Sourcify Server V2, verified Blockscout APIs, and optional Etherscan API V2 support. For Solana it inspects account existence, owner, executable status, SPL mint authority, freeze authority, slot, and account metadata. Findings are triage evidence, not an audit or a safety verdict.
 
 **Pocket service ID:** `contract-risk-scanner`  
 **Supported EVM networks:** Ethereum (`1`), BNB Smart Chain (`56`), Base (`8453`), Arbitrum One (`42161`), Polygon (`137`), OP Mainnet (`10`), Avalanche C-Chain (`43114`), Linea (`59144`), Scroll (`534352`), zkSync Era (`324`), and Robinhood Chain (`4663`)  
@@ -12,15 +12,15 @@ For EVM chains it examines deployed bytecode and available verified-source metad
 
 ## What the service returns
 
-A successful scan identifies the chain, normalized address, verification state, block number or Solana slot, individual findings, and a summary risk level. Each finding contains a status, certainty, plain-language reason, and any selector or account evidence used.
+A successful `/v1/scan` identifies the chain, normalized address, verification state, block number or Solana slot, individual findings, and a summary risk level. Each finding contains a status, certainty, plain-language reason, and any selector or account evidence used. `/v1/pretrade` adds a narrowly scoped local-fork trade simulation on supported conditions.
 
-The most important rule is the verification result:
+Verification state is evidence availability, not token quality:
 
 - `verified`: verified source metadata was found through Sourcify or a supported Blockscout explorer.
-- `not_verified`: source or verified-build evidence was not found. The response is still useful for triage, but `summary.pass` is always `false`.
+- `not_verified`: source or verified-build evidence was not found. The response remains useful for triage and can include bytecode-based heuristic signals.
 - `unknown`: the service cannot make a source-level conclusion.
 
-A `pass` result means only that no known heuristic flag was detected. It is not a security audit, a guarantee of safety, or a recommendation to transact without further review.
+The legacy `summary.pass` field is not a safety verdict, audit, or recommendation to transact. A clean result can still miss custom or conditional behavior and must not be treated as evidence that a token is safe.
 
 ## API
 
@@ -28,9 +28,11 @@ A `pass` result means only that no known heuristic flag was detected. It is not 
 |---|---|---|
 | `GET` | `/health` | Readiness check |
 | `GET` | `/v1/health` | Pocket/RelayMiner readiness check |
+| `GET` | `/v1/health/scan-probe` | RPC-independent scanner validation probe |
 | `GET` | `/v1/version` | Service identity and version |
 | `GET` | `/openapi.json` | Machine-readable API contract |
 | `POST` | `/v1/scan` | Scan one EVM contract or Solana account/program |
+| `POST` | `/v1/pretrade` | Fresh contract scan plus narrowly scoped local-fork buy/sell simulation |
 
 Every response, including errors, is JSON.
 
@@ -46,6 +48,18 @@ curl -s http://127.0.0.1:8080/v1/scan \
 ```
 
 The request requires `chainId` and `contractAddress`. EVM addresses must be valid checksummed-compatible addresses. Solana addresses must be valid base58 public keys. See `GET /v1/version` for the authoritative runtime chain list.
+
+### Pre-trade request and simulation scope
+
+```bash
+curl -s http://127.0.0.1:8080/v1/pretrade \
+  -H 'content-type: application/json' \
+  -d '{"chainId":"1","contractAddress":"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"}' | jq
+```
+
+The pre-trade route always requests a fresh contract scan (it bypasses the successful-result cache). Only Ethereum mainnet (`chainId: "1"`) is simulated, and only a Uniswap V2 pair against canonical WETH is tested. The service forks the exact block returned by the scan into a disposable, loopback-bound Anvil node and attempts a buy with `0.001 ETH`, token approval, and a sell through Uniswap V2 Router02. External RPC calls are reads used to load fork state; simulated swaps and approval execute only inside the local fork. `transactionBroadcast` is always `false` for simulation results.
+
+Interpret outcomes narrowly. `sell_reverted_after_buy` means the tested simulated sell reverted after a buy and is a possible restriction signal, not proof of a honeypot or malicious intent. `sell_succeeded` applies only to the tested amount, account, block, and route; it is not a safety guarantee. A failed buy, unsupported chain, missing pair or block, RPC/simulator failure, or timeout is inconclusive. The simulation is serialized to one local fork at a time and has a 20-second watchdog; scans retain their eight-second overall limit and four-scan concurrency limit.
 
 Solana example:
 
@@ -109,11 +123,11 @@ Example response for an unverified deployed contract:
 | `pausable` | Common pause/unpause selector detected |
 | `upgradeable` | Common upgrade selector detected in runtime bytecode |
 | `owner-fee` | Common fee setter selector detected |
-| `ownership` | Ownership renouncement cannot be proven from selector presence alone |
+| `ownership` | When `owner()` is detected, reports `active` for a nonzero owner (flagged for review) or `renounced` for the zero address; otherwise status is unknown/not detected |
 
-The current implementation uses opcode-aware selector extraction and verified-source provider state. It intentionally does not claim that selector presence proves authorization, exploitability, or malicious intent.
+The current implementation uses opcode-aware selector extraction and verified-source provider state. For ownership it calls `owner()` on-chain when that getter is present in the scanned runtime bytecode: a nonzero owner is a review signal, while a zero address is reported as renounced. It intentionally does not claim that selector presence proves authorization, exploitability, or malicious intent.
 
-Before EVM analysis, the scanner resolves EIP-1967 implementation slots and beacon proxies recursively up to three levels. If a beacon or proxy cannot be resolved safely, the response is `securityStatus: unknown` with `passReason: proxy_unresolved`; it does not analyze the proxy shell and issue a false approval. The response includes the `proxy` object so the operator can see whether the target was direct, an EIP-1967 proxy, a beacon, or unresolved.
+Before EVM analysis, the scanner resolves EIP-1967 implementation slots and beacon proxies recursively up to five levels. If a beacon or proxy cannot be resolved safely, the response is `securityStatus: unknown` with `passReason: proxy_unresolved`; it does not analyze the proxy shell and issue a false approval. The response includes the `proxy` object so the operator can see whether the target was direct, an EIP-1967 proxy, a beacon, or unresolved.
 
 ## Verification providers
 
@@ -130,7 +144,7 @@ The response includes `verification.providerAttempts`, so operators can see whet
 
 ## Reading the result correctly
 
-`pass: false` is an approval-gate result, not a maliciousness verdict. The response separates these concepts:
+`pass: false` is an approval-gate result, not a maliciousness verdict; likewise, `isMalicious: false` means the service did not positively classify the address as malicious, not that it is safe. The response separates evidence availability from review signals:
 
 ```json
 {
@@ -143,7 +157,7 @@ The response includes `verification.providerAttempts`, so operators can see whet
 }
 ```
 
-`securityStatus: unknown` means there is not enough verified evidence. `securityStatus: review_required` means heuristic or native-control findings need review. The service does not claim `isMalicious: true` from selector or authority presence alone.
+`securityStatus: unknown` means there is not enough evidence for a stronger conclusion. `securityStatus: review_required` means heuristic or native-control findings need review. The service does not claim `isMalicious: true` from selector or authority presence alone and never returns a safety guarantee.
 
 ## Run locally
 
@@ -162,17 +176,17 @@ Then check readiness:
 curl http://127.0.0.1:8080/health
 ```
 
-The default RPC endpoints are public endpoints for the supported networks. Production operators should set reliable provider URLs with `RPC_ETHEREUM`, `RPC_BSC`, `RPC_BASE`, `RPC_ARBITRUM`, `RPC_POLYGON`, `RPC_OPTIMISM`, `RPC_AVALANCHE`, `RPC_LINEA`, `RPC_SCROLL`, `RPC_ZKSYNC`, `RPC_ROBINHOOD`, and `RPC_SOLANA` as appropriate. Set `ETHERSCAN_API_KEY` to enable Etherscan API V2 source verification across supported EVM chains; the key is never returned in responses. Robinhood Chain is treated as an EVM network; its public RPC may be rate-limited, so an operator-supplied endpoint is recommended.
+The default RPC endpoints are public endpoints for the supported networks. Production operators can override each chain with `RPC_ETHEREUM`, `RPC_BSC`, `RPC_BASE`, `RPC_ARBITRUM`, `RPC_POLYGON`, `RPC_OPTIMISM`, `RPC_AVALANCHE`, `RPC_LINEA`, `RPC_SCROLL`, `RPC_ZKSYNC`, `RPC_ROBINHOOD`, and `RPC_SOLANA`. Give an override a comma-separated ordered list to enable failover, for example `RPC_BASE="https://primary.example,https://backup.example"`; optionally add comma-separated `RPC_BASE_FALLBACKS` URLs after the primary list. The scanner tries the next configured endpoint after an RPC error or per-endpoint timeout, with an eight-second overall scan limit and a maximum of four concurrent scans. Set `ETHERSCAN_API_KEY` to enable Etherscan API V2 source verification across supported EVM chains; the key is never returned in responses. Robinhood Chain is treated as an EVM network; its public RPC may be rate-limited, so an operator-supplied endpoint is recommended.
 
 ## Docker
 
 ```bash
-docker build -t contract-risk-scanner:1.4.1 .
+docker build -t contract-risk-scanner:1.5.0 .
 docker run --rm -p 8080:8080 \
   -e RPC_ETHEREUM="https://your-ethereum-rpc" \
   -e RPC_BASE="https://your-base-rpc" \
   -e RPC_ARBITRUM="https://your-arbitrum-rpc" \
-  contract-risk-scanner:1.4.1
+  contract-risk-scanner:1.5.0
 ```
 
 The image runs as an unprivileged user and includes a Docker health check against `/health`.
@@ -191,7 +205,7 @@ The service is designed as a stateless REST backend behind Pocket’s HA RelayMi
 
 ## Limitations
 
-This is an evidence-triage service, not an audit. It may miss custom selectors, inherited behavior, proxy implementation details, access-control bugs, malicious initialization, economic attacks, and risks that require transaction simulation or source-level control-flow analysis. Always inspect the verified source and use independent security review before a high-impact transaction.
+This is an evidence-triage service, not an audit. It may miss custom selectors, inherited behavior, proxy implementation details, access-control bugs, malicious initialization, economic attacks, and conditional behavior not triggered by the one tested trade. The local-fork test supports only Ethereum mainnet Uniswap V2 WETH pairs and can be affected by RPC data or simulator limitations. No Honeypot.is or GoPlus API is integrated. Inspect available source and use independent security review before a high-impact transaction.
 
 ## License
 
