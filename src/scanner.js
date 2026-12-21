@@ -9,19 +9,19 @@ function rpcUrls(envName, defaults) {
 }
 
 const EVM_CHAINS = {
-  '1': { name: 'Ethereum', rpc: () => rpcUrls('RPC_ETHEREUM', ['https://ethereum-rpc.publicnode.com', 'https://cloudflare-eth.com', 'https://1rpc.io/eth']), blockscout: 'https://eth.blockscout.com' },
-  '56': { name: 'BNB Smart Chain', rpc: () => rpcUrls('RPC_BSC', ['https://bsc-rpc.publicnode.com']), blockscout: null },
-  '8453': { name: 'Base', rpc: () => rpcUrls('RPC_BASE', ['https://base-rpc.publicnode.com']), blockscout: 'https://base.blockscout.com' },
-  '42161': { name: 'Arbitrum One', rpc: () => rpcUrls('RPC_ARBITRUM', ['https://arbitrum-one-rpc.publicnode.com']), blockscout: 'https://arbitrum.blockscout.com' },
-  '137': { name: 'Polygon', rpc: () => rpcUrls('RPC_POLYGON', ['https://polygon-bor-rpc.publicnode.com']), blockscout: 'https://polygon.blockscout.com' },
-  '10': { name: 'OP Mainnet', rpc: () => rpcUrls('RPC_OPTIMISM', ['https://optimism-rpc.publicnode.com']), blockscout: 'https://optimism.blockscout.com' },
-  '43114': { name: 'Avalanche C-Chain', rpc: () => rpcUrls('RPC_AVALANCHE', ['https://avalanche-c-chain-rpc.publicnode.com']), blockscout: null },
-  '59144': { name: 'Linea', rpc: () => rpcUrls('RPC_LINEA', ['https://linea-rpc.publicnode.com']), blockscout: 'https://linea.blockscout.com' },
-  '534352': { name: 'Scroll', rpc: () => rpcUrls('RPC_SCROLL', ['https://scroll-rpc.publicnode.com']), blockscout: 'https://scroll.blockscout.com' },
-  '324': { name: 'zkSync Era', rpc: () => rpcUrls('RPC_ZKSYNC', ['https://mainnet.era.zksync.io']), blockscout: 'https://zksync.blockscout.com' },
+  '1': { name: 'Ethereum', rpc: () => rpcUrls('RPC_ETHEREUM', ['https://eth.api.pocket.network']), blockscout: 'https://eth.blockscout.com' },
+  '56': { name: 'BNB Smart Chain', rpc: () => rpcUrls('RPC_BSC', ['https://bsc.api.pocket.network']), blockscout: null },
+  '8453': { name: 'Base', rpc: () => rpcUrls('RPC_BASE', ['https://base.api.pocket.network']), blockscout: 'https://base.blockscout.com' },
+  '42161': { name: 'Arbitrum One', rpc: () => rpcUrls('RPC_ARBITRUM', ['https://arb-one.api.pocket.network']), blockscout: 'https://arbitrum.blockscout.com' },
+  '137': { name: 'Polygon', rpc: () => rpcUrls('RPC_POLYGON', ['https://poly.api.pocket.network']), blockscout: 'https://polygon.blockscout.com' },
+  '10': { name: 'OP Mainnet', rpc: () => rpcUrls('RPC_OPTIMISM', ['https://op.api.pocket.network']), blockscout: 'https://optimism.blockscout.com' },
+  '43114': { name: 'Avalanche C-Chain', rpc: () => rpcUrls('RPC_AVALANCHE', ['https://avax.api.pocket.network']), blockscout: null },
+  '59144': { name: 'Linea', rpc: () => rpcUrls('RPC_LINEA', ['https://linea.api.pocket.network']), blockscout: 'https://linea.blockscout.com' },
+  '534352': { name: 'Scroll', rpc: () => rpcUrls('RPC_SCROLL', ['https://scroll.api.pocket.network']), blockscout: 'https://scroll.blockscout.com' },
+  '324': { name: 'zkSync Era', rpc: () => rpcUrls('RPC_ZKSYNC', ['https://zksync-era.api.pocket.network']), blockscout: 'https://zksync.blockscout.com' },
   '4663': { name: 'Robinhood Chain', rpc: () => rpcUrls('RPC_ROBINHOOD', ['https://rpc.mainnet.chain.robinhood.com']), blockscout: 'https://robinhoodchain.blockscout.com' }
 };
-const SOLANA = { id: 'solana-mainnet', name: 'Solana', rpc: () => rpcUrls('RPC_SOLANA', ['https://api.mainnet-beta.solana.com']) };
+const SOLANA = { id: 'solana-mainnet', name: 'Solana', rpc: () => rpcUrls('RPC_SOLANA', ['https://solana.api.pocket.network']) };
 const SUPPORTED_CHAINS = [...Object.keys(EVM_CHAINS), SOLANA.id];
 const EIP1967_IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const EIP1967_BEACON_SLOT = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50';
