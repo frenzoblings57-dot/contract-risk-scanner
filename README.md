@@ -5,7 +5,7 @@ Contract Risk Scanner is an evidence-first, read-only pre-trade screening servic
 For EVM chains it examines deployed bytecode and available verified-source metadata for common control powers: owner minting, blacklist or blocklist functions, pausing, upgradeability, owner-changeable fees, and ownership status. Heuristic bytecode signals are still reported when source verification is unavailable. Verification uses Sourcify Server V2, verified Blockscout APIs, and optional Etherscan API V2 support. For Solana it inspects account existence, owner, executable status, SPL mint authority, freeze authority, slot, and account metadata. Findings are triage evidence, not an audit or a safety verdict.
 
 **Pocket service ID:** `contract-risk-scanner`  
-**Supported EVM networks:** Ethereum (`1`), BNB Smart Chain (`56`), Base (`8453`), Arbitrum One (`42161`), Polygon (`137`), OP Mainnet (`10`), Avalanche C-Chain (`43114`), Linea (`59144`), Scroll (`534352`), zkSync Era (`324`), and Robinhood Chain (`4663`)  
+**Supported EVM networks:** Ethereum (`1`), BNB Smart Chain (`56`), Base (`8453`), Arbitrum One (`42161`), Polygon (`137`), OP Mainnet (`10`), Avalanche C-Chain (`43114`), Linea (`59144`), Scroll (`534352`), zkSync Era (`324`), and Robinhood Chain (`4663`, not served through Pocket)
 **Supported non-EVM network:** Solana mainnet (`solana-mainnet`)  
 **Transport:** REST / JSON  
 **Backend port:** `8080`
@@ -143,6 +143,8 @@ Etherscan V2 is the most practical primary provider for Ethereum, BNB Smart Chai
 The response includes `verification.providerAttempts`, so operators can see whether a provider was not configured, not verified, unreachable, or blocked. This is diagnostic information, not a reason to treat an unverified contract as safe.
 
 ## Reading the result correctly
+
+Start with `summary.headline` (what was found) and `summary.nextStep` (what to do).
 
 `pass: false` is an approval-gate result, not a maliciousness verdict; likewise, `isMalicious: false` means the service did not positively classify the address as malicious, not that it is safe. The response separates evidence availability from review signals:
 

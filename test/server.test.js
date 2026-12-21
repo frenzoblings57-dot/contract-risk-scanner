@@ -221,3 +221,13 @@ test('POST /v1/pretrade returns the dedicated evidence-first screening response'
 });
 
 after(() => __resetTestAdapters());
+
+for (const match of ['match', 'exact_match']) {
+  test(`accepts a Sourcify ${match} result and explains it`, async () => {
+    __setTestAdapters({ provider: fakeProvider(), fetch: async (url) => url.includes('sourcify.dev') ? response({ match, runtimeMatch: match }) : response({}, 404) });
+    const result = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000001' });
+    assert.equal(result.verification.verified, true);
+    assert.match(result.summary.headline, /not a safety guarantee/);
+    assert.equal(typeof result.summary.nextStep, 'string');
+  });
+}

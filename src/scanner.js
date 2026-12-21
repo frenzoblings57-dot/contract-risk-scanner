@@ -189,7 +189,7 @@ async function getVerifiedSource(chainId, address, chain) {
     record('Blockscout instance', result, result.status === 0 ? 'unreachable' : 'not_verified');
   }
   const sourcify = await getJson(`https://sourcify.dev/server/v2/contract/${chainId}/${address}`);
-  if (sourcify.ok && sourcify.body && (sourcify.body.match === 'match' || sourcify.body.runtimeMatch === 'match' || sourcify.body.isVerified === true || sourcify.body.status === 'perfect' || sourcify.body.status === 'partial')) { record('Sourcify V2', sourcify, 'verified'); return { source: sourcify.body, provider: 'Sourcify V2', match: sourcify.body.match || sourcify.body.runtimeMatch || sourcify.body.status || 'verified', attempts }; }
+  if (sourcify.ok && sourcify.body && ((['match', 'exact_match'].includes(sourcify.body.match) || ['match', 'exact_match'].includes(sourcify.body.runtimeMatch)) || sourcify.body.isVerified === true || sourcify.body.status === 'perfect' || sourcify.body.status === 'partial')) { record('Sourcify V2', sourcify, 'verified'); return { source: sourcify.body, provider: 'Sourcify V2', match: sourcify.body.match || sourcify.body.runtimeMatch || sourcify.body.status || 'verified', attempts }; }
   record('Sourcify V2', sourcify, sourcify.status === 0 ? 'unreachable' : 'not_verified');
   return { source: null, attempts };
 }
@@ -313,6 +313,14 @@ async function scanContractInternal({ chainId, address }) {
   return { ok: false, chain: chain.name, chainId: normalizedChain, address: checksummed, error: { code: 'RPC_ERROR', message: 'All configured EVM RPC endpoints failed.', detail: lastRpcError?.code || lastRpcError?.message || (timedOut ? 'scan_timeout' : 'rpc_request_failed') } };
 }
 
+function explain({ summary, findings = [] }) {
+  const flagged = findings.filter(item => item.status === 'flagged').map(item => item.label);
+  const seen = flagged.length ? ` Signals seen: ${flagged.join(', ')}.` : '';
+  if (summary.decision === 'no_known_flags_found') return { headline: 'No known warning signs found. This is not a safety guarantee.', nextStep: 'Review the source or an independent audit before a high-value transaction.' };
+  if (summary.decision === 'unknown') return { headline: `Could not finish the check, so treat this as unapproved.${seen}`, nextStep: summary.passReason === 'proxy_unresolved' ? 'Resolve the proxy implementation, then rescan.' : 'Confirm the source on a block explorer, then rescan.' };
+  return { headline: `Needs a manual review.${seen}`, nextStep: 'Check who controls these powers and what limits apply.' };
+}
+
 export function supportedChains() { return SUPPORTED_CHAINS.map(id => id === SOLANA.id ? { chainId: id, name: SOLANA.name, family: 'solana' } : { chainId: id, name: EVM_CHAINS[id].name, family: 'evm' }); }
 export function rpcEndpointsForChain(chainId) { return EVM_CHAINS[String(chainId)]?.rpc() || []; }
 export function scanContract(args) {
@@ -322,6 +330,7 @@ export function scanContract(args) {
   return boundedScan(async (hasTimedOut) => {
     const result = await scanContractInternal(args || {});
     if (result.summary) result.summary.decision = result.summary.pass ? 'no_known_flags_found' : result.summary.passReason === 'verification_unavailable' || result.summary.passReason === 'proxy_unresolved' ? 'unknown' : 'review_required';
+    if (result.summary) Object.assign(result.summary, explain(result));
     if (!hasTimedOut()) storeCachedResult(key, result);
     return result;
   });
