@@ -1,31 +1,43 @@
-# v1.5.1 proof status
+# v1.5.2 proof status
 
-Release: `v1.5.1`
+Release: `v1.5.2`
 
 Service: `contract-risk-scanner`
 
 ## Scope and implementation
 
-This release provides evidence-first, read-only contract and token screening across supported EVM chains and Solana. The service does not perform trade simulation or broadcast transactions. Every response is a JSON object.
+Contract Risk Scanner is an evidence-first, read-only contract and token screening service across 11 supported EVM chains and Solana mainnet. It reports source-verification state, bytecode/account indicators, and review signals. The v1.5.2 service is scan-only: it does not perform trade simulation, does not run Anvil, and does not broadcast transactions. Every response is a JSON object.
+
 ## Deterministic validation
 
-The checks run after the implementation changes:
+The v1.5.2 checks pass locally:
 
 ```text
 npm run check
-# passed: server.js, scanner.js, scanner.js syntax checks
+# passed: server.js and scanner.js syntax checks
 
 npm test
-# tests 23
-# pass 23
+# tests 17
+# pass 17
 # fail 0
-# duration_ms 8862.751879
 ```
 
-The suite covers unsupported-chain and malformed-request handling, source-verification fail-closed behavior, heuristic surfacing, proxy resolution, Solana account/token interpretation, request errors, cache reuse and expiry, failure non-caching, RPC fallback, owner status, the no-RPC health probe, scan timeout. Tests use deterministic adapters; they do not establish live RPC or Pocket deployment behavior.
+The suite covers unsupported-chain and malformed-request handling, source-verification fail-closed behavior, heuristic surfacing, proxy resolution, Solana account and Token-2022 interpretation, request errors, cache reuse and expiry, failure non-caching, RPC fallback, owner status, the no-RPC health probe, and scan timeout behavior. Tests use deterministic adapters and do not by themselves establish live RPC or Pocket deployment behavior.
 
-An optional smoke test used public read-only RPCs to fork Ethereum mainnet at block `26,676,420` and simulated a USDC/WETH Uniswap V2 buy and sell locally. It returned `sell_succeeded` with `transactionBroadcast: false`; this validates only that one route at that block and is not a token-safety conclusion.
+## Operator validation
 
-Docker image build validation was not available because the Docker CLI is not installed in this environment; the Dockerfile itself was reviewed but not built here.
+The operator confirmed that the v1.5.2 Docker build, container health check, and live scans pass across all 11 EVM chains plus Solana. The service is deployed on Pocket Mainnet through Organic.
 
-No registration, staking, deployment, commit, tag, or push was performed. No signing keys were accessed. The previously completed LINK, UNI, WLFI, and RENDER scans were not repeated as part of this refactor. No transaction was broadcast to a public chain.
+## Pocket Mainnet evidence
+
+- Service Explorer: https://explorer.pocket.network/service/contract-risk-scanner
+- Application Explorer: https://explorer.pocket.network/account/pokt19lntyfe9u0299aglq6s87267fmczdnqqa94t3p
+- Repository: https://github.com/frenzoblings57-dot/contract-risk-scanner
+- Release: https://github.com/frenzoblings57-dot/contract-risk-scanner/releases/tag/v1.5.2
+- OpenAPI: https://raw.githubusercontent.com/frenzoblings57-dot/contract-risk-scanner/v1.5.2/openapi.json
+
+The application account is staked for `contract-risk-scanner` and the Explorer reports four relays served, `0.08 POKT` spent and settled, with the latest settlement at block `1,061,993`.
+
+## Operational boundaries
+
+The service does not declare tokens safe, prove maliciousness, provide an audit, or broadcast transactions. It depends on configured upstream RPC access and source-verification providers. No wallet keys, mnemonics, transaction-signing material, or RPC credentials are stored in this repository.

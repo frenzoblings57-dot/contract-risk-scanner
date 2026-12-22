@@ -32,7 +32,6 @@ The legacy `summary.pass` field is not a safety verdict, audit, or recommendatio
 | `GET` | `/v1/version` | Service identity and version |
 | `GET` | `/openapi.json` | Machine-readable API contract |
 | `POST` | `/v1/scan` | Scan one EVM contract or Solana account/program |
-| `POST` | `/v1/pretrade` | Fresh contract scan plus narrowly scoped local-fork buy/sell simulation |
 
 Every response, including errors, is JSON.
 
