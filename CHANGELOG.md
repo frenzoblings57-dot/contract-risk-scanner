@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2 — 2026-12-22
+
+- Removed the `/v1/pretrade` trade-simulation route and bundled Anvil dependency for a lower-cost, scan-only Mainnet service.
+- Updated the OpenAPI contract, Pocket service card, operator documentation, and runtime version. Every response is a JSON object.
+
 ## 1.5.1 — 2026-12-21
 
 - Corrected the Solana Token-2022 program ID and parsed extensions after the mint account-type byte at offset 165, restoring Permanent Delegate detection.

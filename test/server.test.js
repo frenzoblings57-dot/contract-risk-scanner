@@ -1,7 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanContract, __setTestAdapters, __resetTestAdapters } from '../src/scanner.js';
-import { __setPretradeTestAdapters, __resetPretradeTestAdapters } from '../src/pretrade.js';
 import { server } from '../src/server.js';
 
 const ZERO = `0x${'00'.repeat(32)}`;
@@ -41,7 +40,7 @@ function solanaFetch(account) {
   };
 }
 
-test.afterEach(() => { __resetTestAdapters(); __resetPretradeTestAdapters(); });
+test.afterEach(() => { __resetTestAdapters(); });
 
 test('does not turn a missing source result into verified source', async () => {
   __setTestAdapters({ provider: fakeProvider(), fetch: sourceFetch() });
@@ -199,27 +198,6 @@ test('scan timeout produces a structured result within the global limit', async 
   const result = await scanContract({ chainId: '1', address: '0x0000000000000000000000000000000000000001' });
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'SCAN_TIMEOUT');
-});
-
-test('POST /v1/pretrade returns the dedicated evidence-first screening response', async () => {
-  __setPretradeTestAdapters({
-    scan: async () => ({ ok: true, chain: 'Ethereum', chainId: '1', address: '0x0000000000000000000000000000000000000001', blockNumber: 123, findings: [] }),
-    simulate: async ({ blockNumber }) => ({ status: 'sell_succeeded', forkBlockNumber: blockNumber, localFork: true, transactionBroadcast: false })
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  try {
-    const response = await fetch(`http://127.0.0.1:${server.address().port}/v1/pretrade`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chainId: '1', contractAddress: '0x0000000000000000000000000000000000000001' })
-    });
-    const body = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(body.mode, 'pretrade');
-    assert.equal(body.tradeSimulation.status, 'sell_succeeded');
-    assert.equal(body.assessment.safetyClaim, false);
-  } finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  }
 });
 
 after(() => __resetTestAdapters());

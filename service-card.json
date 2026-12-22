@@ -1,42 +1,58 @@
 {
   "schema": "pocket-service-card/v1",
-  "description": "Evidence-first, read-only pre-trade token screening. Contract and program scans report source-verification state, bytecode/account indicators, and review signals; they do not declare a token safe or prove maliciousness. POST /v1/pretrade adds a disposable local Ethereum mainnet Uniswap V2 WETH-pair buy/approve/sell simulation at the scanned block. Only simulated local-fork transactions are executed; none are broadcast. Other chains, venues, and unsupported or incomplete tests are explicitly inconclusive. This is triage, not an audit or trading recommendation.",
+  "description": "Evidence-first, read-only contract and token screening across supported EVM chains and Solana. Scans report source-verification state, bytecode/account indicators, and review signals; they do not declare a token safe or prove maliciousness. Every response is a JSON object. This is triage, not an audit or trading recommendation.",
   "rpc_types": [
     {
       "type": "REST",
       "intent": "expected",
       "backend_hint": "Contract Risk Scanner HTTP server on :8080; mount at /",
-      "notes": "GET /health, GET /v1/health, GET /v1/health/scan-probe, GET /v1/version, GET /openapi.json, POST /v1/scan, and POST /v1/pretrade. The pre-trade simulator is Ethereum mainnet Uniswap V2 WETH-pair only; it never broadcasts transactions. Every response is JSON."
+      "notes": "GET /health, GET /v1/health, GET /v1/health/scan-probe, GET /v1/version, GET /openapi.json, and POST /v1/scan. Every response is a JSON object."
     }
   ],
-  "apis": ["contract-risk-scanner-api"],
+  "apis": [
+    "contract-risk-scanner-api"
+  ],
   "specs": [
     {
       "kind": "openapi",
       "api": "contract-risk-scanner-api",
-      "url": "https://raw.githubusercontent.com/frenzoblings57-dot/contract-risk-scanner/v1.5.1/openapi.json",
-      "notes": "OpenAPI contract for Contract Risk Scanner release v1.5.1. Every endpoint returns a JSON object."
+      "url": "https://raw.githubusercontent.com/frenzoblings57-dot/contract-risk-scanner/v1.5.2/openapi.json",
+      "notes": "OpenAPI contract for Contract Risk Scanner release v1.5.2. Every response is a JSON object."
     }
   ],
   "access": "public",
   "results": "variable",
   "serving": {
     "backend": "The supplier-hosted contract-risk-scanner container behind a Pocket HA RelayMiner, with the RelayMiner REST backend pointed at the supplier's reachable backend address and port 8080.",
-    "implementations": ["contract-risk-scanner = 1.5.1"],
+    "implementations": [
+      "contract-risk-scanner = 1.5.2"
+    ],
     "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#readme",
     "min_disk_gb": 1,
     "min_ram_gb": 1,
     "healthcheck": [
       {
         "rpc_type": "REST",
-        "request": { "path": "/v1/version", "method": "GET" },
-        "expect": { "json_path": "$.service", "matches": "^contract-risk-scanner$" },
+        "request": {
+          "path": "/v1/version",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.service",
+          "matches": "^contract-risk-scanner$"
+        },
         "notes": "Identity probe prevents a supplier from accidentally exposing a different backend."
       },
       {
         "rpc_type": "REST",
-        "request": { "path": "/health", "method": "GET" },
-        "expect": { "json_path": "$.ok", "matches": "^true$" },
+        "request": {
+          "path": "/health",
+          "method": "GET"
+        },
+        "expect": {
+          "json_path": "$.ok",
+          "matches": "^true$"
+        },
         "notes": "Readiness probe."
       },
       {
@@ -45,12 +61,15 @@
           "path": "/v1/health/scan-probe",
           "method": "GET"
         },
-        "expect": { "json_path": "$.validation", "matches": "^UNSUPPORTED_CHAIN$" },
+        "expect": {
+          "json_path": "$.validation",
+          "matches": "^UNSUPPORTED_CHAIN$"
+        },
         "notes": "Deterministic, RPC-independent probe of scanner request validation; returns HTTP 200 and does not depend on upstream chain RPC availability."
       }
     ],
-    "notes": "Run the container as provided, keep RelayMiner health and metrics private, and use a persistent host with reliable RPC connectivity. Scans use upstream RPC reads; pre-trade swaps execute only on an isolated, loopback-bound Anvil fork. No API claims a token is safe."
+    "notes": "Run the container as provided, keep RelayMiner health and metrics private, and use a persistent host with reliable RPC connectivity. Scans use configured upstream RPC reads. No API claims a token is safe."
   },
   "docs": "https://github.com/frenzoblings57-dot/contract-risk-scanner#api",
-  "updated": "2026-12-21"
+  "updated": "2026-12-22"
 }
